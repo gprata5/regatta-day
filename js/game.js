@@ -212,17 +212,42 @@
   }
 
   /* ---------- sound ---------- */
-  let ac = null;
-  function beep(freq, len, vol, type = 'sine', to = freq) {
+  let ac = null, out = null, hiss = null;
+  /* Phones only let sound start from a tap or key press, and can stop it again after a call or a
+     screen lock, so this runs on every one. */
+  function wake() {
+    // iPhones silence web audio with the ring/silent switch unless the page says it is playing media.
+    try { if (navigator.audioSession) navigator.audioSession.type = st.set.mute ? 'auto' : 'playback'; } catch { /* not supported */ }
     if (st.set.mute) return;
     try {
-      ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume();
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-      o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-      o.connect(g).connect(ac.destination); o.start(); o.stop(t + len);
-    } catch { /* no audio available */ }
+      if (!ac || ac.state === 'closed') {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+        hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state !== 'running') ac.resume()?.catch?.(() => {});
+    } catch { ac = null; /* no audio available */ }
   }
+  for (const e of ['click', 'touchend', 'keydown']) addEventListener(e, wake, true);
+  function play(source, len, vol) {
+    const g = ac.createGain(), t = ac.currentTime + 0.005;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    source.connect(g); g.connect(out); return t;
+  }
+  function beep(freq, len, vol, type = 'triangle', to = freq) {
+    if (st.set.mute || !ac || ac.state !== 'running') return;
+    const o = ac.createOscillator(), t = play(o, len, Math.min(0.9, vol * 4));
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len); o.start(t); o.stop(t + len + 0.02);
+  }
+  /* Filtered noise: blades going in, and the starting gun. */
+  function splash(freq, len, vol) {
+    if (st.set.mute || !ac || ac.state !== 'running') return;
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = hiss;
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7; n.connect(f);
+    const t = play(f, len, vol); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
+  }
+  const chime = () => { beep(520, 0.14, 0.1); setTimeout(() => beep(780, 0.2, 0.1), 130); };
 
   /* ---------- race ---------- */
   function startRace() {
@@ -252,8 +277,10 @@
       <li><b>Rate:</b> up and down arrows, or + and −. A higher rate is faster and burns energy quicker.</li>
       <li><b>Push for ten:</b> press P for ten hard strokes. You have two.</li></ul>
       <label><input type="checkbox" id="auto" ${st.set.auto ? 'checked' : ''}> Let the crew time the catch (steady, never perfect)</label>
+      <label><input type="checkbox" id="noise" ${st.set.mute ? '' : 'checked'}> Sound on, even if your phone is on silent</label>
       <div class="acts"><button class="go" id="begin">Start the race</button><button id="ashore">Back to the crew</button></div>`);
-    $('begin').onclick = () => { st.set.auto = $('auto').checked; save(); $('veil').hidden = true; race.phase = 'set'; race.wait = 0; say('Attention'); beep(330, 0.25, 0.08); document.activeElement?.blur(); };
+    $('noise').onchange = () => { st.set.mute = !$('noise').checked; save(); wake(); hud(); if (!st.set.mute) setTimeout(chime, 60); };
+    $('begin').onclick = () => { st.set.auto = $('auto').checked; save(); wake(); $('veil').hidden = true; race.phase = 'set'; race.wait = 0; say('Attention'); beep(330, 0.25, 0.08); document.activeElement?.blur(); };
     $('ashore').onclick = leave;
     $('begin').focus();
     $('strip').innerHTML = boats.map(b => `<i class="${b.me ? 'me' : ''}" style="background:${b.color}"></i>`).join('') + (race.bumps ? S.MARKS.map(m => `<s style="left:${m.at / S.COURSE * 100}%;width:${(m.to - m.at) / S.COURSE * 100}%"></s>`).join('') : '');
@@ -279,7 +306,7 @@
     const m = race.me; race.judged = n; race.tally[kind]++; m.q = S.Q[kind];
     race.run = kind === 'perfect' ? race.run + 1 : 0;
     $('judge').textContent = race.run > 2 ? 'Clean ×' + race.run : kind === 'ok' || (kind === 'miss' && err) ? (err < 0 ? 'Early' : 'Late') : WORDS[kind];
-    beep(...{ perfect: [520, 0.12, 0.09, 'sine', 780], good: [420, 0.1, 0.07], ok: [230, 0.1, 0.06, 'triangle'], miss: [130, 0.18, 0.08, 'triangle', 80] }[kind]);
+    beep(...{ perfect: [520, 0.12, 0.09, 'triangle', 780], good: [420, 0.1, 0.07], ok: [330, 0.1, 0.07], miss: [260, 0.2, 0.08, 'square', 170] }[kind]);
   }
   function tap() {
     if (!race || race.phase !== 'go' || st.set.auto || race.me.done) return;
@@ -300,7 +327,7 @@
     if (race.phase !== 'pause') race.t += dt;
     if (race.phase === 'set') {
       race.wait += dt;
-      if (race.wait > 1.8) { race.phase = 'go'; if (race.bumps) { say('There’s the gun. Go!', 1.6); beep(90, 0.6, 0.3, 'square', 40); } else { say('Go!', 1.4); beep(440, 0.7, 0.12, 'square'); } }
+      if (race.wait > 1.8) { race.phase = 'go'; if (race.bumps) { say('There’s the gun. Go!', 1.6); splash(900, 0.7, 0.95); beep(220, 0.35, 0.2, 'square', 60); } else { say('Go!', 1.4); beep(440, 0.7, 0.12, 'square'); } }
     } else if (race.phase === 'go' && race.bumps) {
       if (bumpFrame(dt)) return endBumps();
     } else if (race.phase === 'go') {
@@ -317,6 +344,7 @@
         if (race.after > 2.6) return end();
       }
     }
+    if (race.phase === 'go' && me.newStroke && !me.done) splash(1700, 0.22, 0.35);   // blades in
     if (race.said && race.t > race.until) { race.said = ''; $('call').textContent = ''; }
     hud(); paint(); requestAnimationFrame(loop);
   }
@@ -330,7 +358,7 @@
     if (me.done) {
       if (!was) {
         say(me.hit ? (at - race.start.indexOf(me.hit) > 1 ? `Over-bump! You’ve caught ${me.hit}!` : `Bump! You’ve caught ${me.hit}!`) : me.hitBy ? `Bumped by ${me.hitBy}.` : 'Rowed over. Easy there.', 9);
-        beep(me.hitBy ? 180 : 660, 0.7, 0.13, 'square', me.hitBy ? 90 : 880);
+        beep(me.hitBy ? 330 : 660, 0.7, 0.13, 'square', me.hitBy ? 180 : 880);
       }
       race.after += dt; return race.after > 3;
     }
@@ -543,7 +571,7 @@
   $('water').addEventListener('pointerdown', tap);
   $('up').onclick = () => setRate(1); $('down').onclick = () => setRate(-1); $('ten').onclick = ten;
   $('pause').onclick = () => pause(true);
-  $('sound').onclick = () => { st.set.mute = !st.set.mute; save(); hud(); };
+  $('sound').onclick = () => { st.set.mute = !st.set.mute; save(); wake(); hud(); if (!st.set.mute) setTimeout(chime, 60); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
   function start(kept) {
