@@ -87,7 +87,9 @@
     chop: ['#7d8fa3', '#e9cdbd', '#256d7a', '#0c4450']
   };
 
-  function backdrop(g, w, h, hz, cam, u, cond, t) {
+  /* `scroll` is the distance travelled in pixels. It is added up frame by frame, never worked out as
+     cam * u: that would drag the banks backwards whenever the camera zooms out. */
+  function backdrop(g, w, h, hz, scroll, cond, t) {
     const c = SKIES[cond] || SKIES.calm;
     let gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
     g.fillStyle = gr; g.fillRect(0, 0, w, hz + 1);
@@ -98,13 +100,13 @@
     [[0.05, 0.36, 'rgba(120,120,150,.45)', 520], [0.1, 0.24, 'rgba(58,110,112,.75)', 380]].forEach(([par, ht, col, wl], j) => {
       g.fillStyle = col; g.beginPath(); g.moveTo(0, hz);
       for (let x = 0; x <= w + 12; x += 12) {
-        const q = (x + cam * u * par) / wl;
+        const q = (x + scroll * par) / wl;
         g.lineTo(x, hz - hz * ht * (0.55 + 0.3 * Math.sin(q * 6.28 + j) + 0.15 * Math.sin(q * 14.3 + j * 2)));
       }
       g.lineTo(w, hz); g.fill();
     });
     // trees and crowd on the bank
-    const par = 0.35, off = cam * u * par, sp = Math.max(26, hz * 0.2), i0 = Math.floor(off / sp) - 2;
+    const par = 0.35, off = scroll * par, sp = Math.max(26, hz * 0.2), i0 = Math.floor(off / sp) - 2;
     for (let i = i0; i < i0 + w / sp + 5; i++) {
       const s = hash(i), x = i * sp - off + s * sp * 0.6, r = hz * (0.08 + s * 0.07);
       g.fillStyle = s > 0.5 ? '#1f5b4c' : '#2a6d55';
@@ -126,10 +128,10 @@
     // bank
     g.fillStyle = '#4b8a4f'; g.fillRect(0, hz - hz * 0.035, w, hz * 0.05);
     g.fillStyle = '#2f6547'; g.fillRect(0, hz + hz * 0.01, w, hz * 0.02);
-    const cs = 9, c0 = Math.floor((cam * u * 0.6) / cs);
+    const cs = 9, c0 = Math.floor((scroll * 0.6) / cs);
     for (let i = c0; i < c0 + w / cs + 2; i++) {
       if (hash(Math.floor(i / 14)) < 0.45 || hash(i + 5) < 0.3) continue;
-      const x = i * cs - cam * u * 0.6, up = Math.abs(Math.sin(t * 3 + i)) * 1.5;
+      const x = i * cs - scroll * 0.6, up = Math.abs(Math.sin(t * 3 + i)) * 1.5;
       g.fillStyle = ['#ff4d3d', '#ffffff', '#ffd23f', '#123f49', '#f29ab0'][Math.floor(hash(i + 1) * 5)];
       g.fillRect(x, hz - 9 - up, 5, 9);
       g.fillStyle = SKIN[Math.floor(hash(i + 2) * 6)]; g.beginPath(); g.arc(x + 2.5, hz - 11 - up, 2.6, 0, 7); g.fill();
@@ -140,7 +142,7 @@
     const rough = cond === 'chop' ? 2.2 : cond === 'calm' ? 0.7 : 1.3;
     for (let i = 0; i < 90; i++) {
       const d = hash(i + 50), y = hz + hz * 0.05 + (h - hz) * d * d, s = 0.5 + d;
-      const x = mod(hash(i) * w * 2 - cam * u * s * 0.9 - t * 9, w + 120) - 60;
+      const x = mod(hash(i) * w * 2 - scroll * s * 0.9 - t * 9, w + 120) - 60;
       g.strokeStyle = i % 3 ? 'rgba(255,255,255,.17)' : 'rgba(255,214,180,.3)'; g.lineWidth = 1 + d * 1.6;
       const l = 12 + 40 * d; g.beginPath(); g.moveTo(x, y);
       g.quadraticCurveTo(x + l / 2, y - rough * 3 * Math.abs(Math.sin(t * 1.4 + i)), x + l, y); g.stroke();
@@ -151,7 +153,7 @@
   function draw(g, w, h, s) {
     if (s.file) return drawFile(g, w, h, s);
     const hz = h * (s.horizon || 0.3), bottom = h - (s.floor || 0);
-    backdrop(g, w, h, hz, s.cam, s.u, s.cond, s.t);
+    backdrop(g, w, h, hz, s.scroll ?? s.cam * s.u, s.cond, s.t);
     const n = s.boats.length, top = hz + (bottom - hz) * 0.12, lane = (bottom - top) / n;
     const sc = i => (0.8 + 0.4 * (i / Math.max(1, n - 1))) * s.u;
     const X = (m, i) => w / 2 + (m - s.cam) * sc(i);
@@ -213,7 +215,7 @@
   /* Bumps: everyone in single file, with a towpath along the near bank. */
   function drawFile(g, w, h, s) {
     const hz = h * 0.34, bottom = h - s.floor, u = s.u, path = Math.min(64, (bottom - hz) * 0.2), wet = bottom - path;
-    backdrop(g, w, h, hz, s.cam, u, s.cond, s.t);
+    backdrop(g, w, h, hz, s.scroll, s.cond, s.t);
     const X = m => w / 2 + (m - s.cam) * u, mid = hz + (wet - hz) * 0.62;
     // finish post
     const fx = X(s.end);
@@ -235,7 +237,7 @@
     // near bank and towpath, with a coach on a bike keeping pace
     g.fillStyle = '#4b8a4f'; g.fillRect(0, wet, w, path);
     g.fillStyle = '#c9b48d'; g.fillRect(0, wet + path * 0.3, w, path * 0.5);
-    for (let i = 0, off = s.cam * u * 1.15, n0 = Math.floor(off / 46); i < w / 46 + 2; i++) {
+    for (let i = 0, off = s.scroll * 1.15, n0 = Math.floor(off / 46); i < w / 46 + 2; i++) {
       const x = (n0 + i) * 46 - off + hash(n0 + i) * 30; g.fillStyle = '#35713f';
       g.beginPath(); g.moveTo(x, wet + 5); g.lineTo(x + 3, wet - 8 - hash(n0 + i + 2) * 8); g.lineTo(x + 6, wet + 5); g.fill();
     }

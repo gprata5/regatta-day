@@ -244,7 +244,7 @@
       <p>${at ? `You are chasing <b>${esc(ids[at - 1])}</b>.` : 'You are top of the division: hold them off.'} ${ids[at + 1] ? `<b>${esc(ids[at + 1])}</b> ${/ II$/.test(ids[at + 1]) ? 'is' : 'are'} chasing you.` : ''} Touch the boat ahead to bump it, and both crews stop. Nobody bumped? Row over to the finish. ${c.name}.</p>`);
   }
   function enter(props, intro) {
-    race = Object.assign({ phase: 'intro', wait: 0, judged: 0, tally: { perfect: 0, good: 0, ok: 0, miss: 0 }, run: 0, last: 0, t: 0, said: '', until: 0, marks: {}, ranks: [], after: 0, back: 'intro' }, props);
+    race = Object.assign({ phase: 'intro', wait: 0, judged: 0, tally: { perfect: 0, good: 0, ok: 0, miss: 0 }, run: 0, last: 0, t: 0, said: '', until: 0, marks: {}, ranks: [], dt: 0, meX: props.me.x, after: 0, back: 'intro' }, props);
     const { boats } = race;
     app.hidden = true; $('race').hidden = false; document.body.style.overflow = 'hidden'; $('call').textContent = '';
     card(`${intro}
@@ -295,7 +295,7 @@
 
   function loop(now) {
     if (!race) return;
-    const dt = Math.min(0.05, race.last ? (now - race.last) / 1000 : 0); race.last = now;
+    const dt = Math.min(0.05, race.last ? (now - race.last) / 1000 : 0); race.last = now; race.dt = dt;
     const { me, c } = race;
     if (race.phase !== 'pause') race.t += dt;
     if (race.phase === 'set') {
@@ -395,6 +395,15 @@
     $('okay').setAttribute('d', arc(w.good * f)); $('sweet').setAttribute('d', arc(w.perfect * f));
     $('hand').setAttribute('transform', `rotate(${(me.cyc % 1) * 360} 60 60)`);
   }
+  /* Ease a camera value towards its target at the same speed on any screen. */
+  const glide = (from, to, secs) => (from === undefined ? to : from + (to - from) * (1 - Math.exp(-race.dt / secs)));
+  /* Move the camera on. It may lag or lead the boat, but never runs backwards. */
+  function track(cam, u) {
+    if (race.cam === undefined) { race.cam = cam; race.scroll = cam * u; }
+    const go = Math.max(cam - race.cam, race.me.done ? 0 : (race.me.x - race.meX) * 0.4);
+    race.cam += go; race.scroll += Math.max(0, go) * u; race.meX = race.me.x;
+    return { cam: race.cam, scroll: race.scroll };
+  }
   function paintBumps() {
     const [g, w, h] = fitCanvas($('water')), { me, boats, at } = race, L = S.LEN;
     let a = S.ahead(boats, at), z = S.behind(boats, at);
@@ -404,11 +413,11 @@
     const least = Math.max(5.2, w / (L * 6)), ga = a ? a.x - me.x : 1e9, gz = z ? me.x - z.x : 1e9;
     if (!me.done && a && z && ga + gz + L > w * 0.93 / least) { if (gz < ga - 2) a = null; else z = null; }
     const floor = $('deck').offsetHeight, max = Math.min(26, (h - floor) / 16), hi = me.x + (a ? Math.min(a.x - me.x, L * 2.7) : 8), lo = me.x - L - (z ? Math.min(Math.max(0, me.x - z.x), L * 2.7) : 4);
-    const want = S.clamp(w * 0.93 / (hi - lo), least, max), u = race.u = (race.u || want) + (want - (race.u || want)) * 0.04, span = w / u;
-    const c = S.clamp((hi + lo) / 2 - me.x, 3 - span / 2, span / 2 - L - 3), off = race.off = (race.off ?? c) + (c - (race.off ?? c)) * 0.04;
+    const want = S.clamp(w * 0.93 / (hi - lo), least, max), u = race.u = glide(race.u, want, 0.8), span = w / u;
+    const c = S.clamp((hi + lo) / 2 - me.x, 3 - span / 2, span / 2 - L - 3), off = race.off = glide(race.off, c, 1.2);
     const len = v => Math.max(0, v).toFixed(1);
     draw(g, w, h, {
-      file: true, cam: me.x + off, u, cond: condKey(), t: race.t, len: L, seats: 8, floor, end: S.COURSE,
+      file: true, ...track(me.x + off, u), u, cond: condKey(), t: race.t, len: L, seats: 8, floor, end: S.COURSE,
       boats: boats.map(x => ({ x: x.x, phase: x.cyc, color: x.color, trim: x.trim, trim2: x.trim2, looks: x.looks, name: x.name, me: x.me, aside: x.aside })),
       edges: me.done ? [] : [[S.ahead(boats, at), 1], [S.behind(boats, at), 0]].filter(e => e[0]).map(([b, up]) => ({ x: b.x, text: `${b.name} ${up ? '+' + len(S.clear(b, me)) : '−' + len(S.clear(me, b))}` }))
     });
@@ -419,9 +428,9 @@
     const floor = $('deck').offsetHeight, near = Math.max(8, Math.min(24, w / (b.len * 2.5), (h - floor) / 24));
     // ease the camera out so the closest two rivals stay in shot
     const gaps = race.boats.filter(x => x !== me).map(x => Math.abs(x.x - me.x)).sort((a, z) => a - z);
-    const want = S.clamp(w * 0.44 / (b.len * 0.8 + gaps[1]) / 1.1, near * 0.55, near), u = race.u = (race.u || near) + (want - (race.u || near)) * 0.03;
+    const want = S.clamp(w * 0.44 / (b.len * 0.8 + gaps[1]) / 1.1, near * 0.55, near), u = race.u = glide(race.u, want, 1.2);
     draw(g, w, h, {
-      cam: me.x - b.len * 0.3, ref: me.x, u, cond: condKey(), t: race.t, len: b.len, seats: b.seats.length, dist: S.DIST, floor, horizon: 0.32,
+      ...track(me.x - b.len * 0.3, u), ref: me.x, u, cond: condKey(), t: race.t, len: b.len, seats: b.seats.length, dist: S.DIST, floor, horizon: 0.32,
       still: race.phase !== 'go', boats: race.boats.map(x => ({ x: x.x, phase: x.cyc, color: x.color, looks: x.looks, name: x.name, me: x.me }))
     });
   }
