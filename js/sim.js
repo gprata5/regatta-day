@@ -6,7 +6,7 @@
   const DIST = 2000;          // metres
   const SCALE = 4;            // race seconds per real second
   const MIN_RATE = 28, MAX_RATE = 42;
-  const TENS = 2;             // power tens per race
+  const TENS = 2;             // pushes for ten per race
   const DRAIN_K = 0.10;       // how sharply effort costs rise with stroke rate
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,7 +30,7 @@
     return a;
   };
 
-  /* Seats, listed stern to bow. `lev` is how much each seat's rower moves the
+  /* Seats, listed stern to bow. Side P is stroke side (even seats), S is bow side (odd seats). `lev` is how much each seat's rower moves the
      crew's power / timing / endurance. `rh` is how much of that seat's timing
      comes from rhythm (the rest is technique). */
   const ROLE = {
@@ -84,28 +84,39 @@
     finish: { name: 'Big finish', off: f => (f < 0.7 ? -1.4 : 2) }
   };
 
-  const NAMES = ['Ama Boateng', 'Tess Lindqvist', 'Jonah Reyes', 'Priya Nair', 'Callum Firth', 'Mei Tanaka', 'Oskar Wolff',
-    'Zadie Clarke', 'Mateo Ibarra', 'Freya Holt', 'Idris Cole', 'Noor Haddad', 'Sam Okafor', 'Lena Petrov', 'Rhys Morgan',
-    'Chidi Eze', 'Billie Marsh', 'Tomas Novak', 'Yara Costa', 'Ewan Baird', 'Hana Kim', 'Ravi Menon', 'Greta Voss',
-    'Dara Quinn', 'Luca Ferri', 'Ingrid Dahl', 'Kofi Asante', 'Maeve Doyle'];
+  /* Two squads. kg is by rower type (see TYPES), `ref` the usual crew average, pace relative to the men. */
+  const SQUADS = {
+    w: {
+      name: 'Women', kg: [71, 62, 56, 66, 64], min: 50, max: 75, ref: 64, pace: 0.905,
+      names: ['Ama Boateng', 'Tess Lindqvist', 'Priya Nair', 'Mei Tanaka', 'Zadie Clarke', 'Freya Holt', 'Noor Haddad', 'Lena Petrov', 'Billie Marsh', 'Yara Costa',
+        'Hana Kim', 'Greta Voss', 'Ingrid Dahl', 'Maeve Doyle', 'Imogen Hale', 'Beth Rowlands', 'Anjali Rao', 'Clara Whitlock', 'Niamh Byrne', 'Sofia Marin']
+    },
+    m: {
+      name: 'Men', kg: [91, 78, 72, 84, 80], min: 66, max: 100, ref: 81, pace: 1,
+      names: ['Jonah Reyes', 'Callum Firth', 'Oskar Wolff', 'Mateo Ibarra', 'Idris Cole', 'Sam Okafor', 'Rhys Morgan', 'Chidi Eze', 'Tomas Novak', 'Ewan Baird',
+        'Ravi Menon', 'Luca Ferri', 'Kofi Asante', 'Hugo Lang', 'Femi Adeyinka', 'Will Harcourt', 'Arjun Patel', 'Ben Sutcliffe', 'Lewis Tan', 'Piotr Zielinski']
+    }
+  };
+  const heavy = p => p.kg - ((SQUADS[p.sq] || { ref: 84 }).ref - 3); // kg over what suits the bow
+
   const COXES = ['Pip Sato', 'Robin Adeyemi', 'Jules Carver', 'Wren Abbott', 'Kit Marlowe', 'Ash Pereira'];
 
-  //            power end  tech rhythm kg   type
+  //            power end  tech rhythm
   const TYPES = [
-    { k: 'Powerhouse', s: [86, 66, 56, 57], kg: 97 },
-    { k: 'Metronome', s: [60, 74, 72, 88], kg: 80 },
-    { k: 'Technician', s: [59, 66, 88, 69], kg: 73 },
-    { k: 'Diesel', s: [71, 88, 60, 63], kg: 86 },
-    { k: 'All-rounder', s: [71, 71, 70, 69], kg: 84 }
+    { k: 'Powerhouse', s: [86, 66, 56, 57] },
+    { k: 'Metronome', s: [60, 74, 72, 88] },
+    { k: 'Technician', s: [59, 66, 88, 69] },
+    { k: 'Diesel', s: [71, 88, 60, 63] },
+    { k: 'All-rounder', s: [71, 71, 70, 69] }
   ];
 
   const pick = (r, a) => a[Math.floor(r() * a.length)];
   const looks = r => ({ skin: Math.floor(r() * 6), hair: Math.floor(r() * 6), cut: Math.floor(r() * 6) });
 
-  function makeSquad(boat, r) {
+  function makeSquad(boat, sq, r) {
     const n = BOATS[boat].squad;
     const plan = n > 8 ? [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4] : [0, 0, 1, 1, 2, 2, 3, 4];
-    const names = shuffle(NAMES, r);
+    const names = shuffle(SQUADS[sq].names, r);
     // Alternate sides within each type, so no type is stuck on one side of the boat.
     const squad = plan.map((ti, i) => {
       const t = TYPES[ti];
@@ -113,7 +124,7 @@
       const [power, endurance, technique, rhythm] = t.s.map(v => Math.round(clamp(v + talent + gauss(r) * 5, 40, 98)));
       return {
         id: 'r' + i, name: names[i], type: t.k, power, endurance, technique, rhythm,
-        kg: Math.round(t.kg + gauss(r) * 4), side: i % 2 ? 'S' : 'P', tired: 0, ...looks(r)
+        sq, kg: Math.round(clamp(SQUADS[sq].kg[ti] + gauss(r) * 3, SQUADS[sq].min, SQUADS[sq].max)), side: i % 2 ? 'S' : 'P', tired: 0, ...looks(r)
       };
     });
     for (const i of shuffle(squad.map((_, i) => i), r).slice(0, n > 8 ? 3 : 2)) squad[i].side = 'B';
@@ -142,7 +153,7 @@
     const role = ROLE[s.role], l = role.lev, f = factor(rower, s);
     const t = rower.rhythm * role.rh + rower.technique * (1 - role.rh);
     let v = (rower.power * l.p * 0.55 + t * l.t * 0.45 + rower.endurance * l.e * 0.3) / (l.p * 0.55 + l.t * 0.45 + l.e * 0.3);
-    if (s.role === 'bow') v -= Math.max(0, rower.kg - 80) * 0.35;
+    if (s.role === 'bow') v -= Math.max(0, heavy(rower)) * 0.35;
     return Math.round(clamp(v * f, 0, 99));
   }
   const coxFit = c => Math.round((c.steering + c.calls) / 2);
@@ -150,28 +161,28 @@
   /* Ratings for a full crew. rowers[] is in BOATS[boat].seats order. */
   function rate(boat, rowers, cox) {
     const seats = BOATS[boat].seats;
-    let P = 0, T = 0, E = 0, lp = 0, lt = 0, le = 0, port = 0, star = 0, kg = 0, trim = 0;
+    let P = 0, T = 0, E = 0, lp = 0, lt = 0, le = 0, stroke = 0, bow = 0, kg = 0, trim = 0;
     seats.forEach((s, i) => {
       const r = rowers[i], role = ROLE[s.role], f = factor(r, s), l = role.lev;
       const pw = r.power * f;
       P += pw * l.p; lp += l.p;
       T += (r.rhythm * role.rh + r.technique * (1 - role.rh)) * f * l.t; lt += l.t;
       E += r.endurance * f * l.e; le += l.e;
-      if (s.side === 'P') port += pw; else star += pw;
+      if (s.side === 'P') stroke += pw; else bow += pw;
       kg += r.kg;
-      if (s.role === 'bow') trim += Math.max(0, r.kg - 80);
+      if (s.role === 'bow') trim += Math.max(0, heavy(r));
     });
-    const lean = (port - star) / (port + star);                    // + pulls from port
+    const lean = (stroke - bow) / (stroke + bow);                  // + means stroke side is stronger
     const balance = clamp(100 - Math.abs(lean) * 420, 0, 100);
     kg /= seats.length;
-    const drag = (kg - 84) * 0.0007 + trim * 0.0002 + (cox.kg - 52) * 0.0004 + (100 - cox.steering) * 0.00022 + (100 - balance) * 0.00022;
-    return { P: P / lp, T: T / lt, E: E / le, balance, lean, kg, drag, calls: cox.calls };
+    const drag = (kg - (SQUADS[rowers[0].sq] || { ref: 84 }).ref) * 0.0007 + trim * 0.0002 + (cox.kg - 52) * 0.0004 + (100 - cox.steering) * 0.00022 + (100 - balance) * 0.00022;
+    return { P: P / lp, T: T / lt, E: E / le, balance, lean, kg, drag, calls: cox.calls, sq: rowers[0].sq };
   }
 
   /* ---- race ---- */
   function makeBoat(boat, crew, extra) {
     return Object.assign({
-      base: BOATS[boat].base, ...crew, x: 0, v: 0, t: 0, energy: 1, rate: 34, tens: TENS, tenLeft: 0,
+      ...crew, base: BOATS[boat].base * (SQUADS[crew.sq]?.pace || 1), x: 0, from: 0, end: DIST, v: 0, t: 0, energy: 1, rate: 34, tens: TENS, tenLeft: 0,
       q: 0, cyc: 0, done: false, time: 0, splits: []
     }, extra);
   }
@@ -179,7 +190,7 @@
   const cost = (b, c, r) => drainAt34(b, c) * Math.exp(DRAIN_K * (r - 34));
   /* The stroke rate that would empty the tank exactly on the line. */
   function lastingRate(b, c) {
-    const left = Math.max(1, DIST - b.x) / DIST;
+    const left = Math.max(1, b.end - b.x) / DIST;
     return 34 + Math.log(Math.max(1e-3, b.energy) / (left * drainAt34(b, c))) / DRAIN_K;
   }
 
@@ -202,7 +213,7 @@
     b.cyc += (dt / SCALE) * b.rate / 60;
     b.newStroke = Math.floor(b.cyc) > before;
     if (b.newStroke && b.tenLeft > 0) b.tenLeft--;
-    if (b.x >= DIST) { b.done = true; b.time = b.splits[3]; }
+    if (b.x >= b.end) { b.done = true; b.time = b.t - (b.x - b.end) / b.v; }
   }
 
   const Q = { perfect: 0.016, good: 0.007, ok: -0.008, miss: -0.028, auto: 0.003 };
@@ -215,9 +226,9 @@
 
   function drive(b, c, r) {                                        // rival crews' race plan
     if (b.done) return;
-    const f = b.x / DIST;
+    const f = (b.x - b.from) / (b.end - b.from);
     const plan = lastingRate(b, c) - (b.tens > 0 && f < 0.8 ? 0.8 : 0);
-    const want = clamp(plan + STYLES[b.style].off(f), MIN_RATE, MAX_RATE);
+    const want = clamp(plan + STYLES[b.style].off(f) + (b.urge || 0), MIN_RATE, MAX_RATE);
     b.rate += clamp(want - b.rate, -0.1, 0.1);
     if (b.newStroke) {
       const k = r();
@@ -237,7 +248,7 @@
     return [...boats].sort((a, b) => a.time - b.time);
   }
 
-  /* Straightforward estimate: even pace, decent timing, both power tens used. */
+  /* Straightforward estimate: even pace, decent timing, both pushes used. */
   function predict(boat, crew, c) {
     const b = makeBoat(boat, crew, { q: Q.good });
     let guard = 5000;
@@ -250,27 +261,27 @@
     return b.time;
   }
 
-  function makeRivals(level, r) {
+  function makeRivals(level, sq, r) {
     const mean = LEVELS[level].mean;
     const styles = Object.keys(STYLES);
     return CLUBS.map(([name, color], i) => {
       const skill = mean + gauss(r) * 3.2;
       const lean = gauss(r) * 4;
       return {
-        id: i, name, color, style: pick(r, styles),
+        id: i, name, color, sq, style: pick(r, styles),
         P: skill + 3 + lean, T: skill + 3 - lean, E: skill + 3 + gauss(r) * 4,
         drag: 0.006 + r() * 0.004, calls: 60 + r() * 30, balance: 90, kg: 84, looks: Array.from({ length: 9 }, () => looks(r))
       };
     });
   }
 
-  function newRegatta({ boat, level, seed }) {
+  function newRegatta({ boat, level, seed, sq = 'm' }) {
     const r = rng(seed);
     const conds = shuffle(['calm', 'head', 'tail', 'chop'], r).slice(0, 3);
     const order = shuffle(CLUBS.map((_, i) => i), r);
     return {
-      boat, level, seed, round: 0, conds, squad: makeSquad(boat, r), coxes: makeCoxes(boat, r),
-      rivals: makeRivals(level, r),
+      boat, sq, level, seed, round: 0, conds, squad: makeSquad(boat, sq, r), coxes: makeCoxes(boat, r),
+      rivals: makeRivals(level, sq, r),
       // rival ids per race; the player is always in the first race of the round
       races: [order.slice(0, 5), order.slice(5, 11), order.slice(11, 17)]
     };
@@ -300,6 +311,148 @@
     });
   }
 
+  /* ---- bumps ----
+     An eight-only campaign in the style of Oxford's Summer Eights: four days, three divisions of
+     twelve. The lowest division races first, and the crew at its head rows again at the foot of
+     the next one up, as the sandwich boat. */
+  const DIVS = 3, DIV = 12, DAYS = 4, COURSE = 1950;
+  const DAY = ['Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const CLEAR = 1.5;                                               // lengths of clear water at the start
+  const LEN = BOATS[8].len;
+  // Rowing colours: [main, trim, second trim]. The shades are ours; check a club's own kit for exact ones.
+  const NAVY = '#0b2347', RED = '#e2232b', WHITE = '#ffffff', BLACK = '#15181b';
+  const COLLEGES = [
+    ['Balliol', NAVY, RED], ['Brasenose', BLACK, '#f2c230'], ['Christ Church', NAVY, NAVY], ['Corpus Christi', NAVY, RED],
+    ['Exeter', RED, BLACK], ['Green Templeton', '#2fae58', NAVY, '#ead83f'], ['Hertford', '#9d0f22', WHITE], ['Jesus', '#168a3c', WHITE],
+    ['Keble', WHITE, RED], ['Lady Margaret Hall', '#0f4c9a', '#ffd23f'], ['Linacre', '#f0bd12', BLACK], ['Lincoln', NAVY, '#2aa5ea'],
+    ['Magdalen', BLACK, WHITE], ['Mansfield', RED, '#ffe92e'], ['Merton', WHITE, '#9b1b6c'], ['New College', '#64126a', '#e8c826'],
+    ['Oriel', NAVY, WHITE], ['Pembroke', WHITE, '#f7a8c3'], ["Queen's", NAVY, WHITE], ["Regent's Park", RED, WHITE],
+    ['Reuben', WHITE, NAVY, '#12913a'], ["St Anne's", RED, '#c4c6c8'], ["St Antony's", '#ffe92e', BLACK, RED], ["St Catherine's", '#62c6f5', '#98101f'],
+    ["St Edmund Hall", '#fbd968', '#c61d30'], ["St Hilda's", NAVY, WHITE], ["St Hugh's", NAVY, WHITE, '#fcc92a'], ["St John's", NAVY, WHITE],
+    ["St Peter's", WHITE, '#129c3a', '#fbe21a'], ['Somerville', RED, BLACK], ['Trinity', NAVY, WHITE], ['University', NAVY, '#f8d560'],
+    ['Wadham', WHITE, '#85d3f7'], ['Wolfson', '#fbe21a', RED], ['Worcester', BLACK, '#fb7fa6']
+  ].map(([name, color, trim, trim2], id) => ({ id, name, color, trim, trim2: trim2 || trim }));
+
+  function collegeCrew(id, name, skill, sq, r) {
+    const lean = gauss(r) * 4, k = COLLEGES[id];
+    return {
+      id: name, name, sq, color: k.color, trim: k.trim, trim2: k.trim2, style: pick(r, Object.keys(STYLES)), skill,
+      P: skill + 3 + lean, T: skill + 3 - lean, E: skill + 3 + gauss(r) * 4,
+      drag: 0.006 + r() * 0.004, calls: 60 + r() * 30, balance: 90, kg: 84, looks: Array.from({ length: 9 }, () => looks(r))
+    };
+  }
+
+  /* `keep` is last year's finishing order, so the next year starts where it left off. */
+  function newBumps({ level, college, div = 1, sq = 'w', seed, keep, year = 1 }) {
+    const r = rng(seed), mine = COLLEGES[college].name;
+    // 35 clubs, plus one second crew to make up the thirty-six
+    const extra = COLLEGES[mine === 'Christ Church' ? 16 : 2];
+    const names = COLLEGES.map(c => c.name).filter(n => n !== mine).concat(extra.name + ' II');
+    let order = keep;
+    if (!order) {
+      order = shuffle(names.slice(0, -1), r);
+      order.splice(30, 0, names[names.length - 1]);
+      order.splice(div * DIV + 5 + Math.floor(r() * 3), 0, 'you');
+    }
+    const rivals = {};
+    order.forEach((n, i) => {
+      if (n === 'you') return;
+      const base = COLLEGES.find(c => c.name === n.replace(/ II$/, ''));
+      rivals[n] = collegeCrew(base.id, n, LEVELS[level].mean + 5 - i * 0.3 + gauss(r) * 5, sq, r);
+    });
+    return {
+      kind: 'bumps', boat: 8, sq, level, college, seed, year, day: 0, div: DIVS - 1, order, orders: [order], log: [], conds: shuffle(Object.keys(CONDS), r),
+      squad: makeSquad(8, sq, r), coxes: makeCoxes(8, r), rivals
+    };
+  }
+
+  const divCrews = (order, d) => order.slice(d * DIV, d * DIV + DIV + (d < DIVS - 1 ? 1 : 0));
+
+  function bumpBoats(reg, ids, me, r) {
+    return ids.map((id, i) => {
+      const from = (ids.length - 1 - i) * LEN * (1 + CLEAR);
+      let b = me;
+      if (id !== 'you') {
+        const c = reg.rivals[id], day = gauss(r) * 3;              // form on the day
+        b = rivalBoat(8, Object.assign({}, c, { P: c.P + day, T: c.T + day }), r);
+      }
+      return Object.assign(b, { id, x: from, from, end: COURSE, out: false });
+    });
+  }
+  const ahead = (boats, i) => { while (--i >= 0) if (!boats[i].done) return boats[i]; return null; };
+  const behind = (boats, i) => { while (++i < boats.length) if (!boats[i].done) return boats[i]; return null; };
+  const clear = (front, back) => (front.x - back.x) / LEN - 1;     // clear water, in lengths
+
+  /* One tick of a bumps race. boats[] stays in starting order. Returns the bumps made: [front, back]. */
+  function bumpTick(boats, dt, c, r, skip) {
+    const made = [];
+    boats.forEach((b, i) => {
+      if (b.out) { b.x += b.v * dt; b.v *= Math.exp(-dt / 4); return; }
+      if (b.done) return;
+      if (b !== skip) {
+        const a = ahead(boats, i), z = behind(boats, i);
+        b.urge = (a && clear(a, b) < 0.5) || (z && clear(b, z) < 0.5) ? 2.5 : 0;
+        drive(b, c, r);
+      }
+      step(b, dt, c);
+    });
+    for (let i = 1; i < boats.length; i++) {
+      const b = boats[i], a = b.done ? null : ahead(boats, i);
+      if (a && clear(a, b) <= 0) {
+        a.out = a.done = b.out = b.done = true; a.hitBy = b.id; b.hit = a.id;
+        made.push([a, b]);
+      }
+    }
+    return made;
+  }
+  function finishBumps(boats, c, r, skip) {
+    let guard = 20000;
+    while (boats.some(b => !b.done) && guard--) bumpTick(boats, 0.2, c, r, skip);
+    return bumpOrder(boats);
+  }
+  function bumpOrder(boats) {                                      // each bumping crew swaps places with the crew it caught
+    const ids = boats.map(b => b.id), out = [...ids];
+    for (const b of boats) if (b.hit !== undefined) { out[ids.indexOf(b.hit)] = b.id; out[ids.indexOf(b.id)] = b.hit; }
+    return out;
+  }
+  const splice = (order, d, ids) => [...order.slice(0, d * DIV), ...ids, ...order.slice(d * DIV + ids.length)];
+
+  /* Row other divisions until the player is next to race. Returns that start order, or null if the day is over. */
+  function nextBumpRace(reg, r) {
+    while (reg.div >= 0) {
+      const ids = divCrews(reg.order, reg.div);
+      if (ids.includes('you')) return ids;
+      reg.order = splice(reg.order, reg.div, finishBumps(bumpBoats(reg, ids, null, r), CONDS[reg.conds[reg.day]], r));
+      reg.div--;
+    }
+    return null;
+  }
+  /* Record the player's race, then move on to their next one: later today as sandwich boat, or tomorrow. */
+  function advanceBumps(reg, boats, r) {
+    const ids = boats.map(b => b.id), me = boats[ids.indexOf('you')], from = reg.order.indexOf('you');
+    const res = bumpOrder(boats);
+    reg.order = splice(reg.order, reg.div, res);
+    const to = reg.order.indexOf('you');
+    const race = { day: reg.day, div: reg.div, from, to, what: me.hit !== undefined ? (from - to > 1 ? 'over' : 'bump') : me.hitBy !== undefined ? 'bumped' : 'rowover', who: me.hit ?? me.hitBy ?? null };
+    reg.log.push(race); reg.div--;
+    race.again = nextBumpRace(reg, r) !== null;
+    if (!race.again) {
+      reg.orders.push(reg.order); reg.day++; reg.div = DIVS - 1;
+      if (reg.day < DAYS) nextBumpRace(reg, r);
+    }
+    return race;
+  }
+  /* Blades: a bump every day. Spoons: bumped every day. */
+  function award(reg) {
+    const days = Array.from({ length: DAYS }, (_, d) => reg.log.filter(l => l.day === d));
+    const up = l => l.what === 'bump' || l.what === 'over', at = reg.orders.map(o => o.indexOf('you'));
+    return {
+      head: at[DAYS] === 0,
+      blades: days.every((d, i) => d.some(up) && at[i + 1] < at[i]),
+      spoons: days.every((d, i) => d.some(l => l.what === 'bumped') && at[i + 1] > at[i])
+    };
+  }
+
   const clock = t => { const d = Math.round(t * 10); return Math.floor(d / 600) + ':' + String(Math.floor(d / 10) % 60).padStart(2, '0') + '.' + (d % 10); };
 
   /* Quick fill: best fit per seat, one at a time. Ignores balance and the weather. */
@@ -316,7 +469,8 @@
     return out;
   }
 
-  const Sim = { DIST, SCALE, MIN_RATE, MAX_RATE, TENS, ROLE, BOATS, CONDS, LEVELS, ROUNDS, STYLES, Q, clamp, rng, shuffle, fit, coxFit, sideOk, form,
-    rate, makeBoat, rivalBoat, step, drive, callTen, lastingRate, finish, predict, newRegatta, advance, tire, clock, quickFill };
+  const Sim = { SQUADS, heavy, DIST, SCALE, MIN_RATE, MAX_RATE, TENS, ROLE, BOATS, CONDS, LEVELS, ROUNDS, STYLES, Q, clamp, rng, shuffle, fit, coxFit, sideOk, form,
+    rate, makeBoat, rivalBoat, step, drive, callTen, lastingRate, finish, predict, newRegatta, advance, tire, clock, quickFill,
+    COLLEGES, DIVS, DIV, DAYS, DAY, COURSE, CLEAR, LEN, newBumps, divCrews, bumpBoats, ahead, behind, clear, bumpTick, finishBumps, bumpOrder, nextBumpRace, advanceBumps, award };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

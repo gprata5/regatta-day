@@ -50,3 +50,46 @@ test('progression: 17 rivals, then six-boat semis and final with no duplicates',
   assert.equal(S.advance(g, [...g.races[0], 'you'], S.rng(1)).inIt, false);
 });
 test('clock rounds cleanly', () => { assert.equal(S.clock(359.96), '6:00.0'); assert.equal(S.clock(341.42), '5:41.4'); });
+test('rower weights suit the squad', () => {
+  for (const sq of 'wm') {
+    const kg = Array.from({ length: 100 }, (_, seed) => S.newRegatta({ boat: 8, level: 'club', sq, seed }).squad.map(p => p.kg)).flat();
+    const mean = kg.reduce((a, b) => a + b) / kg.length;
+    if (sq === 'w') { assert.ok(Math.min(...kg) >= 50 && Math.max(...kg) <= 75); assert.ok(mean > 60 && mean < 68); } else assert.ok(Math.min(...kg) >= 66 && mean > 76 && mean < 86);
+  }
+});
+const fake = names => names.map((id, i) => ({ id, x: (names.length - 1 - i) * S.LEN * 2.5, from: 0 }));
+test('a bump swaps places, and an over-bump swaps the outer pair', () => {
+  const b = fake(['a', 'b', 'c', 'd']); b[2].hit = 'b'; assert.deepEqual(S.bumpOrder(b), ['a', 'c', 'b', 'd']);
+  b[3].hit = 'a'; assert.deepEqual(S.bumpOrder(b), ['d', 'c', 'b', 'a']);
+});
+test('contact ends the race for both crews', () => {
+  const g = S.newBumps({ level: 'club', college: 0, seed: 4 }), r = S.rng(1), bs = S.bumpBoats(g, g.order.filter(n => n !== 'you').slice(0, 3), null, r);
+  assert.ok(Math.abs(S.clear(bs[0], bs[1]) - 1.5) < 1e-9);
+  bs[1].x = bs[0].x - S.LEN + 0.1; const made = S.bumpTick(bs, 0.05, S.CONDS.calm, r);
+  assert.equal(made.length, 1); assert.ok(bs[0].done && bs[1].done && !bs[2].done); assert.equal(S.ahead(bs, 2), null);
+});
+test('every college can row a full week, and the order stays whole', () => {
+  S.COLLEGES.forEach((_, college) => {
+    const g = S.newBumps({ level: 'club', college, div: college % 3, seed: college + 9 }), r = S.rng(college); S.nextBumpRace(g, r);
+    assert.ok(!Object.keys(g.rivals).includes(S.COLLEGES[college].name)); let races = 0;
+    while (g.day < 4) {
+      const me = S.makeBoat(8, S.rate(8, S.quickFill(8, g.squad).map(i => g.squad.find(p => p.id === i)), g.coxes[0]), { q: 0.01 });
+      const bs = S.bumpBoats(g, S.divCrews(g.order, g.div), me, r); me.rate = 36; S.finishBumps(bs, S.CONDS.calm, r, me);
+      const x = S.advanceBumps(g, bs, r); races++;
+      if (x.what === 'bump') assert.equal(x.from - x.to, 1); if (x.what === 'rowover') assert.equal(x.from, x.to);
+      assert.equal(new Set(g.order).size, 36); assert.equal(g.order.length, 36);
+    }
+    assert.ok(races >= 4 && races <= 8); assert.equal(g.orders.length, 5);
+  });
+});
+test('head of a lower division rows again as sandwich boat', () => {
+  const g = S.newBumps({ level: 'club', college: 3, seed: 5 }), r = S.rng(2); g.order = [...g.order.filter(n => n !== 'you')]; g.order.splice(12, 0, 'you');
+  g.div = 1; const bs = S.bumpBoats(g, S.divCrews(g.order, 1), S.makeBoat(8, S.rate(8, all(8), cox)), r);
+  const x = S.advanceBumps(g, bs, r); assert.ok(x.again); assert.equal(g.div, 0); assert.equal(g.day, 0);
+  const ids = S.divCrews(g.order, 0); assert.equal(ids.length, 13); assert.equal(ids[12], 'you');
+});
+test('blades and spoons', () => {
+  const mk = (what, at) => ({ log: at.slice(1).map((_, day) => ({ day, what })), orders: at.map(p => { const o = Array(9).fill('x'); o[p] = 'you'; return o; }) });
+  assert.deepEqual(S.award(mk('bump', [4, 3, 2, 1, 0])), { head: true, blades: true, spoons: false });
+  assert.deepEqual(S.award(mk('bumped', [1, 2, 3, 4, 5])), { head: false, blades: false, spoons: true });
+});

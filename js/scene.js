@@ -9,7 +9,7 @@
 
   /* Side view, moving right. Bow at x=0, stern to the left. u = pixels per metre. */
   function crewBoat(g, o) {
-    const { x, y, u, len, seats, phase, color, looks, shell = '#fff' } = o;
+    const { x, y, u, len, seats, phase, color, trim = color, trim2 = trim, looks, shell = '#fff' } = o;
     const L = len * u, n = seats, H = u * 1.0;                    // H: seated height unit
     const gap = (len * 0.62 * u) / n, first = x - L * 0.17;       // bow seat position
     // drive for the first 40% of the cycle, recovery after it; k: 0 = catch, 1 = finish
@@ -24,7 +24,8 @@
       g.beginPath(); g.moveTo(hx, hy); g.lineTo(bx, by); g.stroke();
       const a = Math.atan2(by - hy, bx - hx);
       g.save(); g.translate(bx, by); g.rotate(a); g.fillStyle = color;
-      g.beginPath(); g.roundRect(-u * 0.1, -u * 0.17, u * 0.62, u * 0.34, u * 0.08); g.fill();
+      g.beginPath(); g.roundRect(-u * 0.1, -u * 0.19, u * 0.62, u * 0.38, u * 0.08); g.fill();
+      if (trim !== color) { g.fillStyle = trim; g.fillRect(-u * 0.1, -u * 0.19, u * 0.62, u * 0.11); g.fillStyle = trim2; g.fillRect(-u * 0.1, u * 0.08, u * 0.62, u * 0.11); }
       g.restore();
       if (driving && k > 0.08 && k < 0.9) {
         g.fillStyle = 'rgba(255,255,255,.75)';
@@ -35,7 +36,7 @@
     // shadow on the water
     g.fillStyle = 'rgba(3,40,48,.28)';
     g.beginPath(); g.ellipse(x - L / 2, y + u * 0.32, L / 2, u * 0.26, 0, 0, 7); g.fill();
-    for (let i = 0; i < n; i++) if (i % 2) oar(at(i), false);     // seat 2, 4... port, far side
+    for (let i = 0; i < n; i++) if (i % 2) oar(at(i), false);     // even seats: stroke side, the far side
     // hull
     g.fillStyle = shell;
     g.beginPath(); g.moveTo(x, y - u * 0.12);
@@ -43,7 +44,7 @@
     g.quadraticCurveTo(x - L * 0.9, y - u * 0.4, x - L, y - u * 0.1);
     g.quadraticCurveTo(x - L * 0.85, y + u * 0.24, x - L * 0.5, y + u * 0.24);
     g.quadraticCurveTo(x - L * 0.12, y + u * 0.24, x, y - u * 0.12); g.fill();
-    g.save(); g.clip(); g.fillStyle = color; g.fillRect(x - L, y + u * 0.02, L, u * 0.4);
+    g.save(); g.clip(); g.fillStyle = color === '#ffffff' ? trim : color; g.fillRect(x - L, y + u * 0.02, L, u * 0.4);
     g.fillStyle = 'rgba(3,40,48,.2)'; g.fillRect(x - L, y + u * 0.14, L, u * 0.2); g.restore();
     // cox, facing forward
     const head = (hx, hy, lk, r, dir) => {
@@ -67,12 +68,16 @@
       g.beginPath(); g.moveTo(hipX, hipY); g.lineTo(kneeX, kneeY); g.lineTo(footX, y - H * 0.3); g.stroke();
       g.strokeStyle = color; g.lineWidth = H * 0.32;
       g.beginPath(); g.moveTo(hipX, hipY); g.lineTo(shX, shY); g.stroke();
+      if (trim !== color) {                                       // hoop on the kit
+        g.lineCap = 'butt'; g.strokeStyle = trim; g.beginPath();
+        g.moveTo(hipX + (shX - hipX) * 0.5, hipY + (shY - hipY) * 0.5); g.lineTo(hipX + (shX - hipX) * 0.8, hipY + (shY - hipY) * 0.8); g.stroke(); g.lineCap = 'round';
+      }
       g.strokeStyle = SKIN[lk.skin]; g.lineWidth = H * 0.14;
       g.beginPath(); g.moveTo(shX, shY + H * 0.05); g.lineTo(hx, hy); g.stroke();
       head(shX + Math.sin(lean) * H * 0.32, shY - H * 0.34, lk, H * 0.23, -1);
       g.lineCap = 'butt';
     }
-    for (let i = 0; i < n; i++) if (!(i % 2)) oar(at(i), true);   // odd seats, starboard, near side
+    for (let i = 0; i < n; i++) if (!(i % 2)) oar(at(i), true);   // odd seats: bow side, the near side
   }
 
   const SKIES = {
@@ -144,6 +149,7 @@
 
   /* s: {cam, u, cond, t, boats:[{x, phase, color, looks, name, me}], len, seats, dist, floor} */
   function draw(g, w, h, s) {
+    if (s.file) return drawFile(g, w, h, s);
     const hz = h * (s.horizon || 0.3), bottom = h - (s.floor || 0);
     backdrop(g, w, h, hz, s.cam, s.u, s.cond, s.t);
     const n = s.boats.length, top = hz + (bottom - hz) * 0.12, lane = (bottom - top) / n;
@@ -188,7 +194,7 @@
       }
       if (b.me && s.dist) { g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(0, top + lane * i, w, lane); }
       g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - L, y + bob + u * 0.1); g.lineTo(x - L * 1.35, y + bob + u * 0.35); g.moveTo(x - L, y + bob); g.lineTo(x - L * 1.3, y + bob - u * 0.15); g.stroke();
-      crewBoat(g, { x, y: y + bob, u, len: s.len, seats: s.seats, phase: b.phase, color: b.color, looks: b.looks, shell: b.me ? '#fff' : '#e9e4da' });
+      crewBoat(g, { x, y: y + bob, u, len: s.len, seats: s.seats, phase: b.phase, color: b.color, trim: b.trim, trim2: b.trim2, looks: b.looks, shell: b.me ? '#fff' : '#e9e4da' });
       if (b.name) {
         g.font = (b.me ? '700' : '600') + ' 13px Figtree, sans-serif';
         const tw = g.measureText(b.name).width + 12, nx = x + 8;
@@ -198,15 +204,68 @@
     });
   }
 
+  function tag(g, x, y, text, me, center) {
+    g.font = (me ? '700' : '600') + ' 13px Figtree, sans-serif';
+    const tw = g.measureText(text).width + 12, nx = center ? x - tw / 2 : x;
+    g.fillStyle = me ? '#fff' : 'rgba(4,42,50,.78)'; g.fillRect(nx, y - 10, tw, 20);
+    g.fillStyle = me ? '#07313a' : '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, nx + 6, y + 1);
+  }
+  /* Bumps: everyone in single file, with a towpath along the near bank. */
+  function drawFile(g, w, h, s) {
+    const hz = h * 0.34, bottom = h - s.floor, u = s.u, path = Math.min(64, (bottom - hz) * 0.2), wet = bottom - path;
+    backdrop(g, w, h, hz, s.cam, u, s.cond, s.t);
+    const X = m => w / 2 + (m - s.cam) * u, mid = hz + (wet - hz) * 0.62;
+    // finish post
+    const fx = X(s.end);
+    if (fx > -60 && fx < w + 60) {
+      g.strokeStyle = '#ff4d3d'; g.lineWidth = 5; g.beginPath(); g.moveTo(fx, hz + 6); g.lineTo(fx, wet); g.stroke();
+      g.fillStyle = '#ff4d3d'; g.fillRect(fx - 42, hz - 52, 84, 26); g.fillRect(fx - 2, hz - 30, 4, 36);
+      g.fillStyle = '#fff'; g.font = '700 15px Figtree, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Finish', fx, hz - 38);
+    }
+    s.boats.forEach((b, i) => {
+      const x = X(b.x), L = s.len * u;
+      if (x < -20 || x - L > w + 20) return;
+      // crews that have bumped out pull over to the far side
+      const y = mid + (i % 2 ? 1 : -1) * u * 0.55 - b.aside * (mid - hz) * 0.5, bob = Math.sin(s.t * 2 + i * 1.7) * (s.cond === 'chop' ? 2 : 0.7);
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - L, y + bob + u * 0.1); g.lineTo(x - L * 1.2, y + bob + u * 0.4); g.moveTo(x - L, y + bob); g.lineTo(x - L * 1.18, y + bob - u * 0.15); g.stroke();
+      crewBoat(g, { x, y: y + bob, u, len: s.len, seats: s.seats, phase: b.phase, color: b.color, trim: b.trim, trim2: b.trim2, looks: b.looks, shell: b.me ? '#fff' : '#e9e4da' });
+      const cx = x - L / 2;
+      if (cx > 0 && cx < w) tag(g, Math.max(50, Math.min(w - 50, cx)), y - u * 2.1 - 14, b.name, b.me, true);
+    });
+    // near bank and towpath, with a coach on a bike keeping pace
+    g.fillStyle = '#4b8a4f'; g.fillRect(0, wet, w, path);
+    g.fillStyle = '#c9b48d'; g.fillRect(0, wet + path * 0.3, w, path * 0.5);
+    for (let i = 0, off = s.cam * u * 1.15, n0 = Math.floor(off / 46); i < w / 46 + 2; i++) {
+      const x = (n0 + i) * 46 - off + hash(n0 + i) * 30; g.fillStyle = '#35713f';
+      g.beginPath(); g.moveTo(x, wet + 5); g.lineTo(x + 3, wet - 8 - hash(n0 + i + 2) * 8); g.lineTo(x + 6, wet + 5); g.fill();
+    }
+    const me = s.boats.find(b => b.me);
+    if (me) {
+      const x = X(me.x - s.len * 0.45), y = wet + path * 0.62, a = s.cam * 0.9;
+      g.strokeStyle = '#15181b'; g.lineWidth = 2;
+      for (const q of [-11, 11]) { g.beginPath(); g.arc(x + q, y - 8, 8, 0, 7); g.moveTo(x + q, y - 8); g.lineTo(x + q + 8 * Math.cos(a), y - 8 + 8 * Math.sin(a)); g.stroke(); }
+      g.beginPath(); g.moveTo(x - 11, y - 8); g.lineTo(x - 3, y - 20); g.lineTo(x + 8, y - 20); g.lineTo(x, y - 8); g.lineTo(x - 11, y - 8); g.moveTo(x + 11, y - 8); g.lineTo(x + 7, y - 24); g.stroke();
+      g.strokeStyle = me.color; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 4, y - 24); g.lineTo(x + 1, y - 37); g.stroke();
+      g.strokeStyle = SKIN[1]; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 1, y - 35); g.lineTo(x + 8, y - 25); g.stroke(); g.lineCap = 'butt';
+      g.fillStyle = SKIN[1]; g.beginPath(); g.arc(x + 3, y - 44, 5, 0, 7); g.fill();
+    }
+    for (const e of s.edges) {                                    // the crews you care about, when out of shot
+      const x = X(e.x) - s.len * u / 2, right = x >= w;
+      if (!right && x > 0) continue;
+      g.font = '600 13px Figtree, sans-serif'; const tw = g.measureText(e.text).width + 12;
+      tag(g, right ? w - tw - 6 : 6, mid + (right ? -1 : 1) * 24, e.text, false);
+    }
+  }
+
   /* Portrait as an SVG string. */
-  function face(p, color) {
+  function face(p, color, trim = color) {
     const s = SKIN[p.skin], h = HAIR[p.hair];
     const back = p.cut === 1 ? `<path d="M12 21q0-13 12-13t12 13v13H12z" fill="${h}"/>` : p.cut === 2 ? `<circle cx="24" cy="7" r="5" fill="${h}"/>` : p.cut === 4 ? `<path d="M34 15q10 4 6 17-5 1-6-6z" fill="${h}"/>` : '';
     const top = p.cut === 3 || p.cox
       ? `<path d="M13.500 19q0-11 10.500-11t10.500 11z" fill="${color}"/><path d="M12 18.500h29q0 3-4 3H12z" fill="#07313a" opacity=".85"/>`
       : p.cut === 5 ? `<g fill="${h}"><circle cx="16" cy="15" r="5"/><circle cx="22" cy="11" r="5.500"/><circle cx="29" cy="12" r="5.500"/><circle cx="33" cy="17" r="4"/></g>`
         : `<path d="M13 21q-1-13 11-13t11 13q-3-6-9-7-8 1-13 7z" fill="${h}"/>`;
-    return `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#bfe3e4"/>${back}<path d="M5 48q1-13 13-14h12q12 1 13 14z" fill="${s}"/><path d="M13 48q-1-8 2-13l5-1q4 4 8 0l5 1q3 5 2 13z" fill="${p.cox ? '#23343a' : color}"/><path d="M20 28h8v6q-4 4-8 0z" fill="${s}"/><path d="M20 30q5 3 8 0v3q-4 2-8 0z" fill="#07313a" opacity=".18"/><ellipse cx="24" cy="21" rx="9.500" ry="11" fill="${s}"/>${top}<circle cx="20.500" cy="23" r="1.200" fill="#1d1613"/><circle cx="27.500" cy="23" r="1.200" fill="#1d1613"/><path d="M21 28q3 2.200 6 0" stroke="#1d1613" stroke-width="1.200" fill="none" stroke-linecap="round"/></svg>`;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#bfe3e4"/>${back}<path d="M5 48q1-13 13-14h12q12 1 13 14z" fill="${s}"/><path d="M13 48q-1-8 2-13l5-1q4 4 8 0l5 1q3 5 2 13z" fill="${p.cox ? '#23343a' : color}"/>${trim !== color && !p.cox ? `<path d="M14.500 41h19v4h-19z" fill="${trim}"/>` : ''}<path d="M20 28h8v6q-4 4-8 0z" fill="${s}"/><path d="M20 30q5 3 8 0v3q-4 2-8 0z" fill="#07313a" opacity=".18"/><ellipse cx="24" cy="21" rx="9.500" ry="11" fill="${s}"/>${top}<circle cx="20.500" cy="23" r="1.200" fill="#1d1613"/><circle cx="27.500" cy="23" r="1.200" fill="#1d1613"/><path d="M21 28q3 2.200 6 0" stroke="#1d1613" stroke-width="1.200" fill="none" stroke-linecap="round"/></svg>`;
   }
   window.Scene = { draw, face };
 })();
