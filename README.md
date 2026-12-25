@@ -9,6 +9,8 @@ A rowing game for the browser. Pick a crew from your squad by their stats, choos
 
 Open `index.html` in a browser. There is nothing to install or build.
 
+On the hosted site, the game is stored on your device the first time you open it, so it works offline after that. Changes reach stored copies the next time they are opened with a connection, and show from the opening after that.
+
 | Control | Keyboard | Touch or mouse |
 | --- | --- | --- |
 | Catch (time each stroke) | Space | Tap the dial or the water |
@@ -41,5 +43,9 @@ Choose **Use your own names** in the crew room to rename any rower or cox. You c
 - `js/sim.js`: rules and race physics, with no DOM access
 - `js/scene.js`: canvas and portrait drawing
 - `js/game.js`: screens, input and the race loop
+- `js/install.js` and `sw.js`: the Add to Home Screen bar and offline play
+- `fonts/`: Bowlby One and Figtree, under the SIL Open Font License
+
+**After changing any game file, run `node tools/version.js`.** It stamps `sw.js` so stored copies update. A test fails if you forget.
 
 Run the tests with `node --test tests/*.test.js`.
