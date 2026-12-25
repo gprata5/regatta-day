@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Regatta day</title>
+<meta name="claude:search" content="A rowing game. Pick rowers and a cox by their stats, choose a seat in the boat for each, then race 2,000 metres against five other crews through a heat, a semi-final and a final. You time each stroke, set the stroke rate and call pushes for ten. A second mode is an Oxford-style bumps week: choose a college, row in its colours and chase the boat ahead over four days for blades. Illustrated river at dawn with side-on racing shells. Also: crew management, sports sim, rhythm game, Summer Eights, eights and coxed fours.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app"></main>
+
+<section id="race" hidden aria-label="Race">
+  <canvas id="water" aria-hidden="true"></canvas>
+  <div id="top">
+    <div id="strip" aria-hidden="true"></div>
+    <div id="stats">
+      <b id="place"></b><span id="gap"></span><span id="dist"></span><span id="time"></span>
+      <button id="sound" class="small"></button><button id="pause" class="small">Pause</button>
+    </div>
+  </div>
+  <p id="call" role="status"></p>
+  <div id="deck">
+    <div id="pace">
+      <div class="row"><button id="down" aria-label="Lower the stroke rate">−</button><p><b id="rate">34</b><span>strokes a minute</span></p><button id="up" aria-label="Raise the stroke rate">+</button></div>
+      <div id="tank"><i id="fuel"></i></div>
+      <p id="lasts"></p>
+    </div>
+    <button id="dial" aria-label="Catch: press as the marker reaches the top">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="48" class="ring"/><path id="okay"/><path id="sweet"/>
+        <g id="hand"><circle cx="60" cy="12" r="8"/></g>
+      </svg>
+      <span id="judge">Catch</span>
+    </button>
+    <button id="ten"><b>Push for ten</b><span id="tens"></span></button>
+  </div>
+  <div id="veil"><div id="card"></div></div>
+</section>
+<script src="js/sim.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
