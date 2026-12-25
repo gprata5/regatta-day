@@ -104,3 +104,8 @@ test('own names: rename, restore, carry over by type, and keep the ones a small 
   assert.deepEqual(kept.map(e => e.name).sort(), ros.map(e => e.name).sort());
   assert.equal(S.mergeRoster(ros, four, four.map((q, i) => (i ? q : S.rename(q, '')))).length, 13);
 });
+test('landmarks run in order, between the top starting place and the finish', () => {
+  const top = 12 * S.LEN * 2.5; let last = top;
+  for (const m of S.MARKS) { assert.ok(m.at > last && m.to > m.at, m.name); last = m.to; }
+  assert.ok(last < S.COURSE);
+});

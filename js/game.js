@@ -256,7 +256,7 @@
     $('begin').onclick = () => { st.set.auto = $('auto').checked; save(); $('veil').hidden = true; race.phase = 'set'; race.wait = 0; say('Attention'); beep(330, 0.25, 0.08); document.activeElement?.blur(); };
     $('ashore').onclick = leave;
     $('begin').focus();
-    $('strip').innerHTML = boats.map(b => `<i class="${b.me ? 'me' : ''}" style="background:${b.color}"></i>`).join('');
+    $('strip').innerHTML = boats.map(b => `<i class="${b.me ? 'me' : ''}" style="background:${b.color}"></i>`).join('') + (race.bumps ? S.MARKS.map(m => `<s style="left:${m.at / S.COURSE * 100}%;width:${(m.to - m.at) / S.COURSE * 100}%"></s>`).join('') : '');
     hud(); requestAnimationFrame(loop);
   }
   function card(html) { $('card').innerHTML = html; $('veil').hidden = false; }
@@ -349,6 +349,8 @@
     once('z2' + idz, gz < 0.3, `${z && z.name} are right on us. Push!`);
     once('z1' + idz, gz < 0.8 && gz >= 0.3, `${z && z.name} are closing.`);
     once('settle', me.x - me.from > 150, 'Lengthen. Find the rhythm.');
+    // landmarks, unless the cox has something more urgent to say
+    if (!race.said) for (const m of S.MARKS) once(m.id, me.x > m.at - 12 && me.x < Math.max(m.to, m.at + 60), m.call);
     once('home', me.end - me.x < 250, 'Last 250. Empty the tank!');
     if (!race.said && me.x - me.from > 300 && me.end - me.x > 500 && me.rate > S.lastingRate(me, c) + 3) once('hot', true, 'Too hot. This rate won’t last.');
     return false;
@@ -384,7 +386,7 @@
     $('dist').textContent = Math.max(0, Math.round(me.end - me.x)) + ' m to go';
     $('time').textContent = S.clock(me.done ? me.time : me.t);
     $('sound').textContent = st.set.mute ? 'Sound off' : 'Sound on';
-    [...$('strip').children].forEach((e, i) => { e.style.left = Math.min(100, boats[i].x / me.end * 100) + '%'; e.style.opacity = boats[i].out ? 0.25 : 1; });
+    $('strip').querySelectorAll('i').forEach((e, i) => { e.style.left = Math.min(100, boats[i].x / me.end * 100) + '%'; e.style.opacity = boats[i].out ? 0.25 : 1; });
     $('rate').textContent = Math.round(me.rate);
     $('fuel').style.width = me.energy * 100 + '%'; $('fuel').classList.toggle('low', me.energy < 0.2);
     const lr = S.lastingRate(me, c);
@@ -417,7 +419,7 @@
     const c = S.clamp((hi + lo) / 2 - me.x, 3 - span / 2, span / 2 - L - 3), off = race.off = glide(race.off, c, 1.2);
     const len = v => Math.max(0, v).toFixed(1);
     draw(g, w, h, {
-      file: true, ...track(me.x + off, u), u, cond: condKey(), t: race.t, len: L, seats: 8, floor, end: S.COURSE,
+      file: true, ...track(me.x + off, u), u, cond: condKey(), t: race.t, len: L, seats: 8, floor, end: S.COURSE, marks: S.MARKS, flags: S.COLLEGES,
       boats: boats.map(x => ({ x: x.x, phase: x.cyc, color: x.color, trim: x.trim, trim2: x.trim2, looks: x.looks, name: x.name, me: x.me, aside: x.aside })),
       edges: me.done ? [] : [[S.ahead(boats, at), 1], [S.behind(boats, at), 0]].filter(e => e[0]).map(([b, up]) => ({ x: b.x, text: `${b.name} ${up ? '+' + len(S.clear(b, me)) : '−' + len(S.clear(me, b))}` }))
     });

@@ -89,7 +89,7 @@
 
   /* `scroll` is the distance travelled in pixels. It is added up frame by frame, never worked out as
      cam * u: that would drag the banks backwards whenever the camera zooms out. */
-  function backdrop(g, w, h, hz, scroll, cond, t) {
+  function backdrop(g, w, h, hz, scroll, cond, t, houses = true) {
     const c = SKIES[cond] || SKIES.calm;
     let gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
     g.fillStyle = gr; g.fillRect(0, 0, w, hz + 1);
@@ -119,7 +119,7 @@
     }
     // boathouses
     const bs = Math.max(w * 0.8, 520), b0 = Math.floor(off / bs) - 1;
-    for (let i = b0; i < b0 + w / bs + 3; i++) {
+    if (houses) for (let i = b0; i < b0 + w / bs + 3; i++) {
       const x = i * bs - off + hash(i + 3) * bs * 0.4, a = hz * 0.3, bw = a * 1.7;
       g.fillStyle = '#f7f1e6'; g.fillRect(x, hz - a * 0.62, bw, a * 0.62);
       g.fillStyle = '#c8402f'; g.beginPath(); g.moveTo(x - a * 0.1, hz - a * 0.6); g.lineTo(x + bw / 2, hz - a * 1.05); g.lineTo(x + bw + a * 0.1, hz - a * 0.6); g.fill();
@@ -212,11 +212,99 @@
     g.fillStyle = me ? '#fff' : 'rgba(4,42,50,.78)'; g.fillRect(nx, y - 10, tw, 20);
     g.fillStyle = me ? '#07313a' : '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, nx + 6, y + 1);
   }
+  /* 0 to 1 and back: how far into a stretch of river m is, easing over `soft` metres at each end. */
+  const within = (m, a, b, soft) => ease(Math.max(0, Math.min(1, (m - a) / soft, (b - m) / soft)));
+  function willow(g, x, y, r) {
+    g.fillStyle = '#5a4632'; g.fillRect(x - r * 0.07, y - r * 1.2, r * 0.14, r * 1.2);
+    g.fillStyle = '#6d9a4a'; g.beginPath(); g.moveTo(x - r * 0.9, y - r * 0.15);
+    g.quadraticCurveTo(x - r * 1.05, y - r * 1.9, x, y - r * 2); g.quadraticCurveTo(x + r * 1.05, y - r * 1.9, x + r * 0.9, y - r * 0.15);
+    for (let i = 4; i >= -4; i--) g.lineTo(x + r * 0.22 * i, y - r * (i % 2 ? 0.55 : 0.2));
+    g.fill();
+    g.fillStyle = 'rgba(255,240,190,.22)'; g.beginPath(); g.ellipse(x + r * 0.3, y - r * 1.4, r * 0.35, r * 0.45, 0, 0, 7); g.fill();
+  }
+  const folk = (g, x, y, i, t) => {
+    const up = Math.abs(Math.sin(t * 4 + i * 1.3)) * 2;
+    g.fillStyle = ['#ff4d3d', '#fff', '#ffd23f', '#123f49', '#f29ab0'][Math.floor(hash(i + 1) * 5)]; g.fillRect(x, y - 9 - up, 5, 9);
+    g.fillStyle = SKIN[Math.floor(hash(i + 2) * 6)]; g.beginPath(); g.arc(x + 2.5, y - 11 - up, 2.6, 0, 7); g.fill();
+  };
+  /* Everything on the banks that belongs to a place, drawn behind the boats. */
+  function landmarks(g, w, s, hz, mid, wet, X) {
+    const mark = id => s.marks.find(m => m.id === id), M = x => s.cam + (x - w / 2) / s.u, seen = m => X(m.to) > -80 && X(m.at) < w + 80;
+    const far = hz + hz * 0.03, green = mark('green'), gut = mark('gut'), isle = mark('island');
+    if (seen(green)) {                                            // a raised, mown bank with willows
+      const top = m => far - hz * 0.13 * within(m, green.at, green.to, 45);
+      const slope = (k, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, far + 3); for (let x = 0; x <= w + 8; x += 8) { const y = top(M(x)); g.lineTo(x, y + (far - y) * k); } g.lineTo(w, far + 3); g.fill(); };
+      slope(0, '#7dbb4e'); slope(0.45, '#6bab45'); slope(0.8, '#4f8f3f');
+      for (let m = green.at + 28, i = 0; m < green.to - 20; m += 21, i++) {
+        const x = X(m + hash(i + 40) * 8); if (x < -90 || x > w + 90) continue;
+        if (i % 2) for (let k = 0; k < 4; k++) folk(g, x + k * 9, top(m) + hz * 0.05, i * 5 + k, s.t); else willow(g, x, top(m) + hz * 0.05, hz * 0.16);
+      }
+    }
+    if (seen(gut)) {                                              // the banks close in, first one side and then the other
+      const a = m => within(m, gut.at, gut.at + 170, 60), b = m => within(m, gut.at + 100, gut.to, 60);
+      const edge = m => far + a(m) * (mid - hz) * 0.36;
+      for (const [d, col] of [[5, 'rgba(3,40,48,.3)'], [0, '#3f7a45']]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, far - 4); for (let x = 0; x <= w + 8; x += 8) g.lineTo(x, edge(M(x)) + (a(M(x)) > 0.02 ? d : 0)); g.lineTo(w, far - 4); g.fill(); }
+      for (let m = gut.at + 30, i = 0; m < gut.at + 150; m += 19, i++) { const x = X(m); if (x > -90 && x < w + 90) willow(g, x, edge(m) - 5, hz * (0.15 + hash(i + 70) * 0.05)); }
+      g.fillStyle = '#4b8a4f'; g.beginPath(); g.moveTo(0, wet + 2); for (let x = 0; x <= w + 8; x += 8) g.lineTo(x, wet + 2 - b(M(x)) * (wet - mid) * 0.42); g.lineTo(w, wet + 2); g.fill();
+      for (let m = gut.at + 125, i = 0; m < gut.to - 20; m += 5, i++) {
+        const x = X(m), y = wet + 4 - b(m) * (wet - mid) * 0.42; if (x < -10 || x > w + 10) continue;
+        g.strokeStyle = i % 2 ? '#35713f' : '#8fa04a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y - 9 - hash(i) * 8); g.moveTo(x + 4, y); g.lineTo(x + 5, y - 7 - hash(i + 3) * 8); g.stroke();
+      }
+    }
+    if (seen(isle)) {                                             // college boathouses, side by side, balconies full
+      const n = 14, step = (isle.to - isle.at) / n, H = hz * 0.34;
+      g.fillStyle = '#b9b0a0'; g.fillRect(X(isle.at) - 14, far - 7, X(isle.to) - X(isle.at) + 28, 13);
+      for (let i = 0; i < n; i++) {
+        const x = X(isle.at + i * step), bw = step * s.u * 0.9, k = s.flags[(i * 11 + 3) % s.flags.length], y = far - 7, brick = i % 3 === 1;
+        if (x > w + 40 || x + bw < -40) continue;
+        g.fillStyle = brick ? '#a9563f' : i % 3 ? '#f3ede0' : '#dcd3c2'; g.fillRect(x, y - H * 0.8, bw, H * 0.8);
+        if (i % 2) { g.fillStyle = '#5b4a45'; g.beginPath(); g.moveTo(x - 5, y - H * 0.78); g.lineTo(x + bw * 0.5, y - H * 1.12); g.lineTo(x + bw + 5, y - H * 0.78); g.fill(); }
+        else { g.fillStyle = '#6d6259'; g.fillRect(x - 4, y - H * 0.86, bw + 8, H * 0.08); }
+        const doors = Math.max(2, Math.round(bw / 52)), dw = bw / doors;
+        for (let d = 0; d < doors; d++) {
+          g.fillStyle = k.color === '#ffffff' ? k.trim : k.color; g.fillRect(x + dw * (d + 0.14), y - H * 0.32, dw * 0.72, H * 0.32);
+          g.fillStyle = '#31505a'; g.fillRect(x + dw * (d + 0.24), y - H * 0.7, dw * 0.52, H * 0.2);
+        }
+        for (let p = 0, c = Math.floor(bw / 11); p < c; p++) if (hash(i * 40 + p) > 0.25) folk(g, x + 4 + p * 11, y - H * 0.38, i * 40 + p, s.t);
+        g.fillStyle = '#fff'; g.fillRect(x - 3, y - H * 0.42, bw + 6, 2); g.fillRect(x - 3, y - H * 0.36, bw + 6, 3);
+        for (let q = x; q <= x + bw; q += 9) g.fillRect(q, y - H * 0.42, 1.2, H * 0.06);
+        const fx = x + bw * 0.5, fy = y - H * (i % 2 ? 1.1 : 0.86), fl = Math.sin(s.t * 5 + i) * 2;
+        g.fillStyle = '#e9e4da'; g.fillRect(fx - 1, fy - 24, 2, 24);
+        [k.trim, k.color, k.trim2].forEach((c, q) => { g.fillStyle = c; g.beginPath(); g.moveTo(fx + 1, fy - 24 + q * 5); g.lineTo(fx + 22, fy - 24 + q * 5 + fl); g.lineTo(fx + 22, fy - 19 + q * 5 + fl); g.lineTo(fx + 1, fy - 19 + q * 5); g.fill(); });
+      }
+    }
+  }
+  /* Donnington Bridge passes over the boats and the towpath. */
+  function bridge(g, w, s, hz, bottom, X, under) {
+    const m = s.marks.find(k => k.id === 'bridge'), x = X(m.at), bw = (m.to - m.at) * s.u, top = hz - hz * 0.12;
+    if (x > w + 60 || x + bw < -60) return;
+    if (under) { g.fillStyle = 'rgba(3,40,48,.38)'; g.fillRect(x + bw * 0.25, hz, bw, bottom - hz); return; }
+    g.fillStyle = '#b8b1a4'; g.fillRect(x - 5, top - 4, bw + 10, bottom - top + 4);
+    g.fillStyle = '#e8e2d5'; g.fillRect(x, top - 4, bw, bottom - top + 4);
+    g.fillStyle = '#59636a'; g.fillRect(x + bw * 0.2, top - 4, bw * 0.6, bottom - top + 4);
+    g.fillStyle = '#fff'; for (let y = top + 6; y < bottom; y += 26) g.fillRect(x + bw * 0.5 - 1, y, 2, 13);
+    g.fillStyle = '#7e8a8f'; for (let y = top; y < bottom; y += 12) { g.fillRect(x - 5, y, 5, 3); g.fillRect(x + bw, y, 5, 3); }
+    const by = top + (bottom - top) * (0.3 + 0.12 * Math.sin(s.t * 0.7)), vw = bw * 0.26, vh = vw * 2.3;   // a bus on its way over
+    g.fillStyle = '#c62828'; g.beginPath(); g.roundRect(x + bw * 0.22, by, vw, vh, 4); g.fill();
+    g.fillStyle = '#d9eef2'; g.fillRect(x + bw * 0.22 + 3, by + vh - 9, vw - 6, 6); g.fillStyle = '#fff'; g.fillRect(x + bw * 0.22 + 4, by + 5, vw - 8, vh - 20);
+  }
+  /* Name boards: each stays in view for as long as its stretch does. */
+  function boards(g, w, s, hz, X) {
+    for (const m of s.marks) {
+      const a = X(m.at), b = X(m.to); if (b < 0 || a > w) continue;
+      g.font = '700 14px Figtree, sans-serif'; const tw = g.measureText(m.name).width + 18, half = tw / 2;
+      const lo = a + half, hi = b - half, x = hi < lo ? (a + b) / 2 : Math.max(lo, Math.min(hi, w / 2)), y = hz - hz * 0.42;
+      g.fillStyle = '#fff'; g.fillRect(x - half, y - 13, tw, 26);
+      g.fillStyle = '#07313a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.name, x, y + 1);
+    }
+  }
+
   /* Bumps: everyone in single file, with a towpath along the near bank. */
   function drawFile(g, w, h, s) {
     const hz = h * 0.34, bottom = h - s.floor, u = s.u, path = Math.min(64, (bottom - hz) * 0.2), wet = bottom - path;
-    backdrop(g, w, h, hz, s.scroll, s.cond, s.t);
+    backdrop(g, w, h, hz, s.scroll, s.cond, s.t, false);
     const X = m => w / 2 + (m - s.cam) * u, mid = hz + (wet - hz) * 0.62;
+    landmarks(g, w, s, hz, mid, wet, X); bridge(g, w, s, hz, wet, X, true);
     // finish post
     const fx = X(s.end);
     if (fx > -60 && fx < w + 60) {
@@ -251,6 +339,7 @@
       g.strokeStyle = SKIN[1]; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 1, y - 35); g.lineTo(x + 8, y - 25); g.stroke(); g.lineCap = 'butt';
       g.fillStyle = SKIN[1]; g.beginPath(); g.arc(x + 3, y - 44, 5, 0, 7); g.fill();
     }
+    bridge(g, w, s, hz, bottom, X, false); boards(g, w, s, hz, X);
     for (const e of s.edges) {                                    // the crews you care about, when out of shot
       const x = X(e.x) - s.len * u / 2, right = x >= w;
       if (!right && x > 0) continue;

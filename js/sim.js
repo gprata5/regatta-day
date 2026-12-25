@@ -318,6 +318,13 @@
   const DAY = ['Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const CLEAR = 1.5;                                               // lengths of clear water at the start
   const LEN = BOATS[8].len;
+  /* Landmarks on the way up the Isis, in race order. Order is real; distances are squeezed to fit the course. */
+  const MARKS = [
+    { id: 'bridge', name: 'Donnington Bridge', at: 610, to: 621, call: 'Under Donnington Bridge.' },
+    { id: 'gut', name: 'The Gut', at: 800, to: 1060, call: 'Into the Gut. Tight line, stay long.' },
+    { id: 'green', name: 'Green Banks', at: 1130, to: 1430, call: 'Out along the Green Banks. Open it up!' },
+    { id: 'island', name: 'Boathouse Island', at: 1510, to: 1900, call: 'Boathouse Island! Hear that crowd!' }
+  ];
   // Rowing colours: [main, trim, second trim]. The shades are ours; check a club's own kit for exact ones.
   const NAVY = '#0b2347', RED = '#e2232b', WHITE = '#ffffff', BLACK = '#15181b';
   const COLLEGES = [
@@ -497,6 +504,6 @@
 
   const Sim = { NAME_MAX, cleanName, invented, rename, applyRoster, mergeRoster, SQUADS, heavy, DIST, SCALE, MIN_RATE, MAX_RATE, TENS, ROLE, BOATS, CONDS, LEVELS, ROUNDS, STYLES, Q, clamp, rng, shuffle, fit, coxFit, sideOk, form,
     rate, makeBoat, rivalBoat, step, drive, callTen, lastingRate, finish, predict, newRegatta, advance, tire, clock, quickFill,
-    COLLEGES, DIVS, DIV, DAYS, DAY, COURSE, CLEAR, LEN, newBumps, divCrews, bumpBoats, ahead, behind, clear, bumpTick, finishBumps, bumpOrder, nextBumpRace, advanceBumps, award };
+    COLLEGES, DIVS, DIV, DAYS, DAY, COURSE, MARKS, CLEAR, LEN, newBumps, divCrews, bumpBoats, ahead, behind, clear, bumpTick, finishBumps, bumpOrder, nextBumpRace, advanceBumps, award };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

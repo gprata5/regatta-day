@@ -27,6 +27,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 - Three divisions of twelve. Crews start in single file with a length and a half of clear water between them.
 - Touch the boat ahead and you have bumped it: both crews stop, and you swap places for the next day. If the two crews ahead of you have bumped out, you can go for the over-bump.
+- The course passes under Donnington Bridge, through the Gut, along the Green Banks and past Boathouse Island. The order is right, but the distances are squeezed to fit the race.
 - The crew at the head of Division II or III rows again the same day at the foot of the division above, as the sandwich boat.
 - Bump every day for blades. Get bumped every day for spoons. Top of Division I on Saturday is Head of the River.
 - College colours follow the ones their boat clubs row in, but the shades are approximate. The starting order is invented, and one second crew makes up the thirty-six.
