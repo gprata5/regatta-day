@@ -93,3 +93,14 @@ test('blades and spoons', () => {
   assert.deepEqual(S.award(mk('bump', [4, 3, 2, 1, 0])), { head: true, blades: true, spoons: false });
   assert.deepEqual(S.award(mk('bumped', [1, 2, 3, 4, 5])), { head: false, blades: false, spoons: true });
 });
+test('own names: rename, restore, carry over by type, and keep the ones a small squad could not use', () => {
+  const g = S.newRegatta({ boat: 8, level: 'club', sq: 'w', seed: 1 }), p = g.squad[0], r = S.rename(p, '  Jo   Bloggs ');
+  assert.equal(r.name, 'Jo Bloggs'); assert.equal(r.born, p.name); assert.deepEqual(S.rename(r, ''), p); assert.equal(S.rename(r, 'Al').born, p.name);
+  const ros = g.squad.map((q, i) => ({ name: 'Own ' + i, type: q.type }));
+  const big = S.applyRoster(S.newRegatta({ boat: 8, level: 'club', sq: 'w', seed: 2 }).squad, ros);
+  big.forEach(q => assert.equal(ros.find(e => e.name === q.name).type, q.type));
+  const four = S.applyRoster(S.newRegatta({ boat: 4, level: 'club', sq: 'w', seed: 3 }).squad, ros);
+  assert.ok(four.every(q => q.born)); const kept = S.mergeRoster(ros, four, four);
+  assert.deepEqual(kept.map(e => e.name).sort(), ros.map(e => e.name).sort());
+  assert.equal(S.mergeRoster(ros, four, four.map((q, i) => (i ? q : S.rename(q, '')))).length, 13);
+});

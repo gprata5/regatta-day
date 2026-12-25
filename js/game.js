@@ -6,7 +6,7 @@
   const ord = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
   const KEY = 'regatta-v1', COLORS = [['Red', '#e0382a'], ['Navy', '#173a8a'], ['Green', '#1d8a4e'], ['Purple', '#7b2d8b'], ['Pink', '#e96a9a'], ['Black', '#1c2226']];
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const fresh = () => ({ v: 1, screen: 'title', set: { mode: 'regatta', sq: 'w', college: 0, div: 1, boat: 8, level: 'club', club: 'Riverside', color: COLORS[0][1], auto: false, mute: false }, reg: null, seats: [], cox: null, sort: 'fit', result: null });
+  const fresh = () => ({ v: 1, screen: 'title', set: { mode: 'regatta', sq: 'w', college: 0, div: 1, boat: 8, level: 'club', club: 'Riverside', color: COLORS[0][1], auto: false, mute: false, roster: { w: [], m: [], c: [] } }, reg: null, draft: null, seats: [], cox: null, sort: 'fit', result: null });
   let st = fresh(), active = 0, race = null, heroRaf = 0;
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode: play on without saving */ } };
@@ -24,7 +24,7 @@
 
   function show(screen, keepScroll) {
     st.screen = screen; save(); cancelAnimationFrame(heroRaf);
-    ({ title, crew, result })[screen]();
+    ({ title, crew, names, result })[screen]();
     if (!keepScroll) scrollTo(0, 0);
   }
 
@@ -58,6 +58,7 @@
       const seed = Math.floor(Math.random() * 1e9);
       if (o.mode === 'bumps') { st.reg = S.newBumps({ level: o.level, college: o.college, div: o.div, sq: o.sq, seed }); S.nextBumpRace(st.reg, S.rng(seed + 1)); }
       else st.reg = S.newRegatta({ boat: o.boat, level: o.level, sq: o.sq, seed });
+      useRoster();
       st.seats = boat().seats.map(() => null); st.cox = null; st.result = null; active = 0; show('crew');
     });
     if ($('resume')) $('resume').onclick = () => show(st.result ? 'result' : 'crew');
@@ -119,7 +120,7 @@
     const field = bumps ? [] : reg.races[0].map(i => S.predict(reg.boat, reg.rivals[i], c)).sort((a, b) => a - b);
     const meter = (l, v) => `<div class="meter">${l}${bar(v)}<b>${Math.round(v)}</b></div>`;
     app.innerHTML = `<header class="band head"><div><h1>${bumps ? head[0] : rd.name + ': pick your crew'}</h1><p>${bumps ? head[1] : rd.through ? `The first ${rd.through} of 6 crews go through.` : 'Six crews, three medals.'} <b>${c.name}.</b> ${c.tip}</p></div>
-      <div class="acts"><button id="home">Main menu</button></div></header>
+      <div class="acts"><button id="names">Use your own names</button><button id="home">Main menu</button></div></header>
     <section class="band rivers"><h2>Your boat</h2>
       <div id="hull" style="--n:${seats.length + 1}">${[seats.length, ...seats.keys()].map(slot).join('')}</div>
       <div class="sum"><p class="pred">${bumps ? `<b>${ok ? S.clock(me) : left + ' to fill'}</b> ${ok ? 'expected time' : 'Complete the crew to see your expected time'} ${note}` : ok ? `<b>${S.clock(me)}</b> expected time today. The rest of the field: ${S.clock(field[0])} to ${S.clock(field[4])}.` : `<b>${left} to fill</b> Complete the crew to see your expected time. The rest of the field: ${S.clock(field[0])} to ${S.clock(field[4])}.`}</p>
@@ -156,6 +157,7 @@
       b.ondragstart = e => e.dataTransfer.setData('text/plain', b.dataset.id);
     });
     $('home').onclick = () => show('title');
+    $('names').onclick = () => { st.draft = null; show('names'); };
     $('quick').onclick = () => { st.seats = S.quickFill(reg.boat, reg.squad); st.cox = [...reg.coxes].sort((a, b) => S.coxFit(b) - S.coxFit(a))[0].id; again('#quick'); };
     if ($('drop')) $('drop').onclick = () => { if (isCox) st.cox = null; else st.seats[active] = null; again(`[data-seat="${active}"]`); };
     if ($('sort')) $('sort').onchange = e => { st.sort = e.target.value; again('#sort'); };
@@ -173,6 +175,40 @@
     if (cr.E < 70) out.push('Endurance is low. Expect to row at a lower rate or fade late.');
     if (rs.some(r => r.tired > 24)) out.push('Tired legs in the boat. Someone fresh could be faster.');
     return out.length ? out.slice(0, 3) : [`This crew suits the day. ${c.wp > 0.6 ? 'Let the power do the work.' : 'Row it clean.'}`];
+  }
+
+  /* ---------- your own names ---------- */
+  const useRoster = () => {
+    const { reg } = st, ros = st.set.roster;
+    reg.squad = S.applyRoster(reg.squad, ros[reg.sq || 'm']); reg.coxes = S.applyRoster(reg.coxes, ros.c);
+  };
+  function names() {
+    const reg = st.reg, k = kit(), sq = reg.sq || 'm', people = [...reg.squad, ...reg.coxes];
+    const row = (p, i) => `<label class="nm-row" for="name-${p.id}">${face(p, k.color, k.trim)}<span><small>${p.cox ? `Cox, steering ${p.steering}, calls ${p.calls}` : `${p.type}, ${SIDE[p.side].toLowerCase()}`}</small>
+      <input id="name-${p.id}" data-i="${i}" maxlength="${S.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="${esc(S.invented(p))}" value="${esc(st.draft?.[i] ?? (p.born ? p.name : ''))}"></span></label>`;
+    app.innerHTML = `<form id="roster"><header class="band head"><div><h1>Name your crew</h1><p>Type a name for anyone you like. Leave a box empty to keep the invented name. To fill several at once, paste a list with one name on each line.</p></div></header>
+    <section class="band squad"><h2>Rowers</h2><div class="nm-grid">${reg.squad.map(row).join('')}</div><h2>Coxes</h2><div class="nm-grid">${reg.coxes.map((p, i) => row(p, i + reg.squad.length)).join('')}</div>
+      <p class="note">Names are kept in this browser and used again when you start a new regatta or bumps week.</p></section>
+    <footer id="foot" class="band"><button type="button" id="clear">Clear all</button><span class="acts"><button type="button" id="back">Cancel</button><button class="go">Save names</button></span></footer></form>`;
+    const boxes = [...app.querySelectorAll('[data-i]')], keep = () => { st.draft = boxes.map(b => b.value); save(); };
+    const leaveNames = () => { st.draft = null; show('crew'); };
+    boxes.forEach((b, i) => {
+      b.oninput = keep;
+      b.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); (boxes[i + 1] || app.querySelector('.go')).focus(); } };
+      b.onpaste = e => {
+        const list = (e.clipboardData?.getData('text') || '').split(/[\r\n\t]+/).map(S.cleanName).filter(Boolean);
+        if (list.length < 2) return;
+        e.preventDefault(); list.slice(0, boxes.length - i).forEach((n, j) => { boxes[i + j].value = n; }); keep();
+      };
+    });
+    $('clear').onclick = () => { boxes.forEach(b => { b.value = ''; }); keep(); };
+    $('back').onclick = leaveNames;
+    $('roster').onsubmit = e => {
+      e.preventDefault();
+      const now = people.map((p, i) => S.rename(p, boxes[i].value)), n = reg.squad.length, ros = st.set.roster;
+      ros[sq] = S.mergeRoster(ros[sq], reg.squad, now.slice(0, n)); ros.c = S.mergeRoster(ros.c, reg.coxes, now.slice(n));
+      reg.squad = now.slice(0, n); reg.coxes = now.slice(n); leaveNames();
+    };
   }
 
   /* ---------- sound ---------- */
@@ -451,7 +487,7 @@
     if ($('menu')) $('menu').onclick = () => { st.reg = st.result = null; show('title'); };
     if ($('year')) $('year').onclick = () => {
       const seed = Math.floor(Math.random() * 1e9);
-      st.reg = S.newBumps({ level: reg.level, college: reg.college, sq: reg.sq, seed, keep: reg.order, year: reg.year + 1 }); S.nextBumpRace(st.reg, S.rng(seed + 1));
+      st.reg = S.newBumps({ level: reg.level, college: reg.college, sq: reg.sq, seed, keep: reg.order, year: reg.year + 1 }); S.nextBumpRace(st.reg, S.rng(seed + 1)); useRoster();
       st.seats = boat().seats.map(() => null); st.cox = null; st.result = null; active = 0; show('crew');
     };
   }

@@ -452,6 +452,33 @@
     };
   }
 
+  /* ---- the player's own names ----
+     A renamed person keeps their invented name in `born`, so it can be put back. */
+  const NAME_MAX = 28;
+  const cleanName = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+  const invented = p => p.born || p.name;
+  function rename(p, name) {
+    const { born, ...rest } = p, old = invented(p), n = cleanName(name);
+    return n && n !== old ? { ...rest, name: n, born: old } : { ...rest, name: old };
+  }
+  /* Saved names go to rowers of the same type first, then to whoever is left. */
+  function applyRoster(people, roster) {
+    const out = people.map(p => rename(p, '')), left = new Set(out.keys()), wait = [];
+    const give = (i, name) => { left.delete(i); out[i] = rename(out[i], name); };
+    for (const e of roster) {
+      const i = [...left].find(k => out[k].type === e.type);
+      if (i === undefined) wait.push(e); else give(i, e.name);
+    }
+    for (const e of wait) if (left.size) give([...left][0], e.name);
+    return out;
+  }
+  /* What to remember after an edit. Saved names that weren't in this squad (a four has fewer rowers) are kept. */
+  function mergeRoster(roster, before, after) {
+    const here = before.filter(p => p.born).map(p => p.name);
+    const unused = roster.filter(e => { const i = here.indexOf(e.name); if (i < 0) return true; here.splice(i, 1); return false; });
+    return [...after.filter(p => p.born).map(p => ({ name: p.name, type: p.type })), ...unused];
+  }
+
   const clock = t => { const d = Math.round(t * 10); return Math.floor(d / 600) + ':' + String(Math.floor(d / 10) % 60).padStart(2, '0') + '.' + (d % 10); };
 
   /* Quick fill: best fit per seat, one at a time. Ignores balance and the weather. */
@@ -468,7 +495,7 @@
     return out;
   }
 
-  const Sim = { SQUADS, heavy, DIST, SCALE, MIN_RATE, MAX_RATE, TENS, ROLE, BOATS, CONDS, LEVELS, ROUNDS, STYLES, Q, clamp, rng, shuffle, fit, coxFit, sideOk, form,
+  const Sim = { NAME_MAX, cleanName, invented, rename, applyRoster, mergeRoster, SQUADS, heavy, DIST, SCALE, MIN_RATE, MAX_RATE, TENS, ROLE, BOATS, CONDS, LEVELS, ROUNDS, STYLES, Q, clamp, rng, shuffle, fit, coxFit, sideOk, form,
     rate, makeBoat, rivalBoat, step, drive, callTen, lastingRate, finish, predict, newRegatta, advance, tire, clock, quickFill,
     COLLEGES, DIVS, DIV, DAYS, DAY, COURSE, CLEAR, LEN, newBumps, divCrews, bumpBoats, ahead, behind, clear, bumpTick, finishBumps, bumpOrder, nextBumpRace, advanceBumps, award };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;

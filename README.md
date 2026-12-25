@@ -31,6 +31,10 @@ Open `index.html` in a browser. There is nothing to install or build.
 - Bump every day for blades. Get bumped every day for spoons. Top of Division I on Saturday is Head of the River.
 - College colours follow the ones their boat clubs row in, but the shades are approximate. The starting order is invented, and one second crew makes up the thirty-six.
 
+## Your own names
+
+Choose **Use your own names** in the crew room to rename any rower or cox. You can paste a list with one name on each line. Names are stored only in your browser and used again in later regattas and bumps weeks. All the built-in names are invented.
+
 ## Code
 
 - `js/sim.js`: rules and race physics, with no DOM access
