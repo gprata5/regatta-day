@@ -5,8 +5,10 @@
 <title>Regatta day</title>
 <meta name="claude:search" content="A rowing game. Pick rowers and a cox by their stats, choose a seat in the boat for each, then race 2,000 metres against five other crews through a heat, a semi-final and a final. You time each stroke, set the stroke rate and call pushes for ten. A second mode is an Oxford-style bumps week: choose a college, row in its colours and chase the boat ahead over four days for blades. Illustrated river at dawn with side-on racing shells. Also: crew management, sports sim, rhythm game, Summer Eights, eights and coxed fours.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Regatta day">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -41,8 +43,10 @@
   </div>
   <div id="veil"><div id="card"></div></div>
 </section>
+<div id="install" role="region" aria-label="Install the game" hidden><img src="icons/icon-192.png" alt=""><span id="installText"></span><button id="installGo" hidden>Install</button><button id="installX" aria-label="Close">×</button></div>
 <script src="js/sim.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/game.js"></script>
+<script src="js/install.js"></script>
 </body>
 </html>
