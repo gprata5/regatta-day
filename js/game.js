@@ -213,11 +213,31 @@
 
   /* ---------- sound ---------- */
   let ac = null, out = null, hiss = null;
+  /* A silent, looping track. While a media element is playing, iPhones treat the page as a media player, so the
+     ring/silent switch no longer mutes the sounds below. The audioSession request alone isn't honoured everywhere. */
+  let quiet = null;
+  function silentTrack() {
+    const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), put = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); put(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);           // 8-bit silence, one second
+    let bin = ''; for (let i = 0; i < v.byteLength; i++) bin += String.fromCharCode(v.getUint8(i));
+    const a = new Audio('data:audio/wav;base64,' + btoa(bin));
+    a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+    return a;
+  }
+  /* Only during a race with the sound on, so it doesn't hold up your music the rest of the time. */
+  function holdSound(on) {
+    try {
+      if (on) { quiet = quiet || silentTrack(); if (quiet.paused) quiet.play()?.catch?.(() => {}); } else if (quiet) quiet.pause();
+    } catch { /* no media playback available */ }
+  }
   /* Phones only let sound start from a tap or key press, and can stop it again after a call or a
      screen lock, so this runs on every one. */
   function wake() {
     // iPhones silence web audio with the ring/silent switch unless the page says it is playing media.
     try { if (navigator.audioSession) navigator.audioSession.type = st.set.mute ? 'auto' : 'playback'; } catch { /* not supported */ }
+    holdSound(!st.set.mute && !!race);
     if (st.set.mute) return;
     try {
       if (!ac || ac.state === 'closed') {
@@ -287,7 +307,7 @@
     hud(); requestAnimationFrame(loop);
   }
   function card(html) { $('card').innerHTML = html; $('veil').hidden = false; }
-  function leave() { race = null; app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; show('crew'); }
+  function leave() { race = null; holdSound(false); app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; show('crew'); }
   function say(t, secs = 2.2) { if (race.said !== t) { race.said = t; $('call').textContent = t; } race.until = race.t + secs; }
 
   function pause(on) {
@@ -474,7 +494,7 @@
       others: adv.others.map(o => o.map(x => ({ name: reg.rivals[x.id].name, time: x.time }))), inIt: adv.inIt
     };
     if (adv.inIt) { reg.squad = S.tire(reg.squad, st.seats, left); reg.round++; reg.races = adv.races; }
-    race = null; app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; active = 0; show('result');
+    race = null; setTimeout(() => race || holdSound(false), 600); app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; active = 0; show('result');
   }
 
   function endBumps() {
@@ -485,7 +505,7 @@
     reg.squad = S.tire(reg.squad, st.seats, left);
     if (reg.day !== day) reg.squad.forEach(p => { p.tired = Math.max(0, p.tired - 10); });   // a night's sleep
     st.result = { ...x, left, clean: n ? (tally.perfect + tally.good) / n : null, tensLeft: me.tens, key };
-    race = null; app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; active = 0; show('result');
+    race = null; setTimeout(() => race || holdSound(false), 600); app.hidden = false; $('race').hidden = true; document.body.style.overflow = ''; active = 0; show('result');
   }
 
   /* The traditional bumps chart: one line per crew, day by day. */
@@ -572,7 +592,7 @@
   $('up').onclick = () => setRate(1); $('down').onclick = () => setRate(-1); $('ten').onclick = ten;
   $('pause').onclick = () => pause(true);
   $('sound').onclick = () => { st.set.mute = !st.set.mute; save(); wake(); hud(); if (!st.set.mute) setTimeout(chime, 60); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); holdSound(false); } });
 
   function start(kept) {
     try { kept = kept?.v === 1 ? kept : JSON.parse(localStorage.getItem(KEY)); } catch { kept = null; }
