@@ -84,22 +84,21 @@
     finish: { name: 'Big finish', off: f => (f < 0.7 ? -1.4 : 2) }
   };
 
-  /* Two squads. kg is by rower type (see TYPES), `ref` the usual crew average, pace relative to the men. */
+  /* Every name is invented: no real rowers or crew lists.
+     Two squads. kg is by rower type (see TYPES), `ref` the usual crew average, pace relative to the men. */
   const SQUADS = {
     w: {
       name: 'Women', kg: [71, 62, 56, 66, 64], min: 50, max: 75, ref: 64, pace: 0.905,
-      names: ['Ama Boateng', 'Tess Lindqvist', 'Priya Nair', 'Mei Tanaka', 'Zadie Clarke', 'Freya Holt', 'Noor Haddad', 'Lena Petrov', 'Billie Marsh', 'Yara Costa',
-        'Hana Kim', 'Greta Voss', 'Ingrid Dahl', 'Maeve Doyle', 'Imogen Hale', 'Beth Rowlands', 'Anjali Rao', 'Clara Whitlock', 'Niamh Byrne', 'Sofia Marin']
+      names: ['Emily Hartley', 'Charlotte Pearce', 'Sophie Bennett', 'Lucy Ashworth', 'Hannah Whitmore', 'Alice Thornton', 'Eleanor Marsh', 'Georgia Holloway', 'Katie Rowlands', 'Imogen Hale', 'Beth Cartwright', 'Harriet Lowe', 'Rosie Fielding', 'Megan Prosser', 'Isla Drummond', 'Priya Nair', 'Mei Tanaka', 'Freya Lindqvist', 'Clara Hoffmann', 'Ama Boateng']
     },
     m: {
       name: 'Men', kg: [91, 78, 72, 84, 80], min: 66, max: 100, ref: 81, pace: 1,
-      names: ['Jonah Reyes', 'Callum Firth', 'Oskar Wolff', 'Mateo Ibarra', 'Idris Cole', 'Sam Okafor', 'Rhys Morgan', 'Chidi Eze', 'Tomas Novak', 'Ewan Baird',
-        'Ravi Menon', 'Luca Ferri', 'Kofi Asante', 'Hugo Lang', 'Femi Adeyinka', 'Will Harcourt', 'Arjun Patel', 'Ben Sutcliffe', 'Lewis Tan', 'Piotr Zielinski']
+      names: ['Tom Ashby', 'James Holroyd', 'Will Harcourt', 'Ben Sutcliffe', 'George Penrose', 'Harry Whitlock', 'Jack Thornbury', 'Ed Fairclough', 'Charlie Beckett', 'Matt Hargreaves', 'Oliver Stanton', 'Joe Wainwright', 'Rhys Morgan', 'Callum Baird', 'Henry Colbourne', 'Arjun Mehta', 'Lukas Brandt', 'Mateo Ibarra', 'Daniel Cho', 'Kofi Asante']
     }
   };
   const heavy = p => p.kg - ((SQUADS[p.sq] || { ref: 84 }).ref - 3); // kg over what suits the bow
 
-  const COXES = ['Pip Sato', 'Robin Adeyemi', 'Jules Carver', 'Wren Abbott', 'Kit Marlowe', 'Ash Pereira'];
+  const COXES = ['Pippa Lyle', 'Robin Ellery', 'Jules Carver', 'Wren Abbott', 'Alex Tan', 'Ash Pereira'];
 
   //            power end  tech rhythm
   const TYPES = [
